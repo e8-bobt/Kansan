@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kansan · Hướng dẫn mở đủ chức năng</title>
+<meta name="claude:search" content="Hướng dẫn cài đặt cho ứng dụng Kansan, một PWA quy đổi tiền tệ cho người đi du lịch. Các bước dựng CORS proxy bằng Cloudflare Worker, thêm ngân hàng hoặc API tỷ giá, kiểm tra nguồn dữ liệu và bật đọc hóa đơn bằng khóa Gemini tùy chọn. Giao diện xanh lá và kem theo nhận diện eleventh8.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%A7%AD%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Hammersmith+One&display=swap" rel="stylesheet">
+<style>
+:root{--g:#3d5919;--p:#f8f9f0;--o:#e8590c;--i:#22271f;--m:#6b7263;--l:#dfe3d3;--w:#ffffff;--tint:#eef2e3;--code:#f1f3e8;color-scheme:light;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--g:#9cc25a;--p:#161a12;--i:#e9eddd;--m:#a3ab96;--l:#2c3326;--w:#1d2218;--tint:#222a1a;--code:#242b1d;color-scheme:dark}}
+:root[data-theme="dark"]{--g:#9cc25a;--p:#161a12;--i:#e9eddd;--m:#a3ab96;--l:#2c3326;--w:#1d2218;--tint:#222a1a;--code:#242b1d;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--p);color:var(--i);font:16px/1.65 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:#3d5919;color:#f8f9f0;padding:28px max(20px,env(safe-area-inset-left)) 24px}
+header .in,main{max-width:760px;margin:0 auto}
+.kicker{font:12px/1 "Hammersmith One",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.8}
+h1{margin:10px 0 6px;font:400 28px/1.2 "Hammersmith One","Be Vietnam Pro",system-ui,sans-serif}
+header p{margin:0;opacity:.88;font-size:14px}
+main{padding:8px max(20px,env(safe-area-inset-left)) 64px}
+h2{margin:36px 0 8px;font:400 20px/1.3 "Hammersmith One","Be Vietnam Pro",system-ui,sans-serif;color:var(--g)}
+h2 span{display:inline-block;min-width:28px;margin-right:6px;color:var(--o)}
+h3{margin:20px 0 6px;font-size:15px}
+p,li{font-size:15px}
+li{margin:4px 0}
+a{color:var(--g)}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:1px 5px;border-radius:4px;word-break:break-word}
+.code{overflow-x:auto;background:var(--code);border:1px solid var(--l);border-left:4px solid var(--g);border-radius:8px;padding:12px 14px;margin:10px 0}
+.code pre{margin:0;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre}
+.note,.warn{border-radius:8px;padding:10px 14px;margin:12px 0;font-size:14px}
+.note{background:var(--tint);border:1px solid var(--l)}
+.warn{background:rgba(232,89,12,.1);border:1px solid rgba(232,89,12,.45)}
+.tbl{overflow-x:auto;margin:10px 0}
+table{border-collapse:collapse;width:100%;min-width:520px;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--l);vertical-align:top}
+th{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--m)}
+nav.toc{background:var(--w);border:1px solid var(--l);border-radius:10px;padding:12px 18px;margin:22px 0 0}
+nav.toc ol{margin:6px 0 0;padding-left:20px}
+nav.toc a{text-decoration:none}
+footer{margin-top:44px;font-size:12px;color:var(--m)}
+</style>
+</head>
+<body>
+<header><div class="in">
+  <div class="kicker">eleventh8 · Kansan</div>
+  <h1>Hướng dẫn mở đủ chức năng</h1>
+  <p>Thêm ngân hàng, dựng proxy, tìm API và bật đọc hóa đơn. Không cần biết lập trình sâu, mỗi bước có thể làm trong vài phút.</p>
+</div></header>
+<main>
+<nav class="toc" aria-label="Mục lục"><strong>Mục lục</strong>
+<ol>
+  <li><a href="#tong-quan">Kansan lấy tỷ giá từ đâu</a></li>
+  <li><a href="#kiem-tra">Kiểm tra nguồn nào đang chạy được</a></li>
+  <li><a href="#proxy">Dựng CORS proxy (Cloudflare Worker)</a></li>
+  <li><a href="#them-ngan-hang">Thêm ngân hàng</a></li>
+  <li><a href="#tim-api">Tìm API khi trang dựng bằng JavaScript</a></li>
+  <li><a href="#gemini">Đọc hóa đơn bằng Gemini (tùy chọn)</a></li>
+  <li><a href="#du-no">Ước tính dư nợ thẻ</a></li>
+  <li><a href="#su-co">Gỡ lỗi nhanh</a></li>
+</ol></nav>
+
+<h2 id="tong-quan"><span>1</span>Kansan lấy tỷ giá từ đâu</h2>
+<p>App thử lần lượt ba lớp dữ liệu và <strong>luôn ghi rõ lớp đang dùng</strong> ở nhãn cạnh tỷ giá:</p>
+<div class="tbl"><table>
+<tr><th>Nhãn</th><th>Nghĩa là</th><th>Dùng cho dư nợ thẻ?</th></tr>
+<tr><td>Trực tiếp từ ngân hàng</td><td>Đọc được bảng tỷ giá của VPBank, TPBank, Shinhan hoặc nguồn bạn thêm.</td><td>Có, đây là mục tiêu.</td></tr>
+<tr><td>Thay thế bằng tỷ giá tham chiếu</td><td>Không đọc được ngân hàng, app dùng tỷ giá thị trường quốc tế.</td><td>Chỉ để ước lượng thô.</td></tr>
+<tr><td>Ngoại tuyến · ước tính</td><td>Không có mạng và chưa có bản lưu, app dùng bảng số ước tính cố định.</td><td>Không.</td></tr>
+</table></div>
+<div class="note"><strong>Vì sao cần proxy?</strong> Trình duyệt chặn một trang web đọc dữ liệu từ website ngân hàng (cơ chế CORS). Cách an toàn là dựng một proxy nhỏ của riêng bạn, chỉ cho phép đúng các tên miền ngân hàng. Riêng VPBank còn dựng bảng bằng JavaScript nên cần thêm địa chỉ API (mục 5).</div>
+
+<h2 id="kiem-tra"><span>2</span>Kiểm tra nguồn nào đang chạy được</h2>
+<h3>Cách 1: ngay trong app</h3>
+<p>Mở <strong>Cài đặt → Kiểm tra nguồn tỷ giá → Kiểm tra 3 ngân hàng</strong>. Mỗi ngân hàng báo một trong ba kết quả: lấy được bao nhiêu loại tiền; bị chặn (CORS hoặc mất mạng); hoặc tải được trang nhưng không thấy bảng tỷ giá.</p>
+<h3>Cách 2: trên máy tính (Node 18 trở lên)</h3>
+<p>Node không bị CORS nên cho biết nguồn nào đọc được thật:</p>
+<div class="code"><pre>node tools/check-banks.mjs
+node tools/check-banks.mjs https://trang-ty-gia.example.vn
+node tools/check-banks.mjs https://trang.example.vn https://api.example.vn/rates
+node tools/check-banks.mjs --proxy https://ten-cua-ban.workers.dev/?url=</pre></div>
+
+<h2 id="proxy"><span>3</span>Dựng CORS proxy (Cloudflare Worker)</h2>
+<p>Gói miễn phí của Cloudflare là đủ cho một người dùng.</p>
+<ol>
+  <li>Tạo tài khoản tại <code>dash.cloudflare.com</code>, vào <strong>Workers &amp; Pages → Create → Create Worker</strong>, đặt tên (ví dụ <code>kansan-proxy</code>), bấm <strong>Deploy</strong>.</li>
+  <li>Bấm <strong>Edit code</strong>, xóa mã mẫu, dán toàn bộ nội dung file <code>proxy/worker.js</code> trong gói Kansan rồi <strong>Deploy</strong>.</li>
+  <li>Kiểm tra trên trình duyệt: mở <code>https://kansan-proxy.&lt;tài-khoản&gt;.workers.dev/?url=https://www.vpbank.com.vn/ty-gia</code>. Nếu thấy nội dung trang là proxy chạy tốt. Báo “host not allowed” nghĩa là tên miền chưa nằm trong danh sách cho phép.</li>
+  <li>Vào Kansan → <strong>Cài đặt → CORS Proxy</strong>, dán <code>https://kansan-proxy.&lt;tài-khoản&gt;.workers.dev/?url=</code> (nhớ giữ <code>?url=</code> ở cuối), bấm lưu rồi <strong>Kiểm tra 3 ngân hàng</strong>.</li>
+</ol>
+<div class="warn"><strong>Đừng biến proxy thành “proxy mở”.</strong> Danh sách <code>ALLOW</code> trong <code>worker.js</code> là lớp bảo vệ: nếu để trống hoặc cho phép mọi tên miền, người lạ có thể dùng proxy của bạn. Tỷ giá là dữ liệu công khai, không cần gửi mật khẩu hay thông tin tài khoản qua proxy.</div>
+
+<h2 id="them-ngan-hang"><span>4</span>Thêm ngân hàng</h2>
+<h3>Cách A: trong giao diện (nhanh nhất)</h3>
+<ol>
+  <li><strong>Cài đặt → Thêm nguồn ngân hàng khác</strong>.</li>
+  <li>Nhập <strong>tên</strong> và <strong>địa chỉ trang tỷ giá</strong> (bắt buộc HTTPS).</li>
+  <li>Nếu trang dựng bằng JavaScript, điền thêm <strong>địa chỉ API JSON</strong> (cách tìm ở mục 5).</li>
+  <li>Thêm tên miền ngân hàng đó vào <code>ALLOW</code> trong worker rồi Deploy lại.</li>
+  <li>Chọn ngân hàng mới ở ô chọn nguồn và bấm làm mới.</li>
+</ol>
+<p>Trang tĩnh đọc được khi có bảng <code>&lt;table&gt;</code> với dòng mã tiền (USD, JPY, EUR…) và các cột mua tiền mặt, mua chuyển khoản, bán chuyển khoản (thứ tự có thể khác, app lọc các dòng mua cao hơn bán một cách bất thường).</p>
+<h3>Cách B: cài sẵn vĩnh viễn trong mã</h3>
+<p>Mở <code>rates.js</code>, thêm vào đối tượng <code>BANKS</code>. Danh sách chọn trong app tự có thêm mục mới, không cần sửa HTML:</p>
+<div class="code"><pre>const BANKS = {
+  /* ... các ngân hàng cũ ... */
+  mbbank: {
+    name: 'MB Bank',
+    page: 'https://www.mbbank.com.vn/ty-gia',        // trang người dùng xem
+    api:  'https://www.mbbank.com.vn/api/exchange'   // tùy chọn: JSON, ưu tiên thử trước
+  }
+};</pre></div>
+<p>Địa chỉ trên chỉ là ví dụ minh họa cấu trúc, hãy thay bằng địa chỉ thật bạn tìm được. JSON được chấp nhận khi có mảng hoặc đối tượng lồng nhau, mỗi phần tử có mã tiền ở một trong các khóa <code>currencyCode</code>, <code>currency</code>, <code>code</code>, <code>ccy</code> và tỷ giá ở các khóa <code>buy</code>, <code>sell</code>, <code>buyTransfer</code>, <code>sellTransfer</code>, <code>buyCash</code>, <code>sellCash</code>.</p>
+
+<h2 id="tim-api"><span>5</span>Tìm API khi trang dựng bằng JavaScript</h2>
+<p>Nếu kết quả kiểm tra báo “tải được trang nhưng không thấy bảng tỷ giá”, số liệu được nạp riêng bằng một lời gọi API. Để tìm nó:</p>
+<ol>
+  <li>Mở trang tỷ giá của ngân hàng trên Chrome hoặc Edge máy tính, bấm <code>F12</code> chọn tab <strong>Network</strong>, lọc <strong>Fetch/XHR</strong>.</li>
+  <li>Tải lại trang (<code>Ctrl+R</code>). Tìm dòng có phản hồi JSON chứa chữ <code>USD</code> hoặc các con số tỷ giá.</li>
+  <li>Chuột phải dòng đó → <strong>Copy → Copy URL</strong>. Dán vào ô “Địa chỉ API JSON” hoặc vào trường <code>api</code> trong <code>BANKS</code>.</li>
+  <li>Chạy <code>node tools/check-banks.mjs &lt;trang&gt; &lt;api&gt;</code>. Thấy <code>OK</code> và có USD, JPY, EUR là xong.</li>
+</ol>
+<div class="note">Một số API cần cookie, mã phiên hoặc phương thức POST. Kansan chỉ gọi GET công khai, nên những API đó không dùng được, khi ấy hãy chuyển sang nguồn khác. Địa chỉ API của ngân hàng có thể đổi mà không báo trước, nút kiểm tra sẽ cho bạn biết khi nào hỏng. Chỉ đọc dữ liệu công khai cho mục đích cá nhân và tôn trọng điều khoản sử dụng của từng website.</div>
+
+<h2 id="gemini"><span>6</span>Đọc hóa đơn bằng Gemini (tùy chọn)</h2>
+<p>Nút <strong>Đọc số</strong> trong Trip Tally mặc định dùng OCR ngay trên máy (Tesseract). Lần đầu cần mạng để tải bộ đọc chữ, sau đó dùng được ngoại tuyến. Nếu OCR đọc kém hóa đơn của bạn, có thể bật Gemini:</p>
+<ol>
+  <li>Vào <code>aistudio.google.com</code>, đăng nhập và tạo API key.</li>
+  <li>Nếu có thể, giới hạn key theo địa chỉ web của app (HTTP referrer) và đặt hạn mức thấp.</li>
+  <li>Dán vào <strong>Cài đặt → Đọc hóa đơn → Gemini API Key</strong>, lưu.</li>
+</ol>
+<div class="warn"><strong>Đánh đổi về riêng tư.</strong> Khi có khóa, ảnh hóa đơn được gửi tới Google để đọc. Khóa lưu trong trình duyệt của thiết bị này nên không dùng trên máy chung. Hãy xem điều khoản dữ liệu của Google đối với gói bạn đang dùng. Xóa khóa khỏi ô nhập để quay về OCR trên máy. Nếu Google đổi tên model, sửa hằng <code>GEMINI_MODEL</code> ở đầu <code>receipt-ocr.js</code>.</div>
+
+<h2 id="du-no"><span>7</span>Ước tính dư nợ thẻ</h2>
+<ul>
+  <li>Chọn ngân hàng phát hành thẻ của bạn ở ô chọn nguồn, rồi dùng Konbini hoặc Trip Tally. Số VND ước tính theo tỷ giá <strong>bán ra</strong> của ngân hàng đó (mặc định), có nút đổi sang mua vào.</li>
+  <li>Trip Tally hiện hai con số: theo tỷ giá hiện tại (dự báo sát nhất vì thẻ thường được quy đổi vào ngày ghi nợ) và theo tỷ giá lúc bạn nhập.</li>
+  <li><strong>Chưa gồm phí giao dịch ngoại tệ</strong> và các phí khác của thẻ.</li>
+  <li>Mỗi ngân hàng quy đổi theo cách riêng (cột mua hay bán, chuyển khoản hay tiền mặt, ngày áp dụng). Hãy lấy <strong>một giao dịch thật</strong> trên sao kê, nhập vào Trip Tally rồi so số VND. Nếu lệch, thử đổi “Bán ra/Mua vào” và loại tỷ giá trong Cài đặt cho tới khi khớp.</li>
+</ul>
+
+<h2 id="su-co"><span>8</span>Gỡ lỗi nhanh</h2>
+<div class="tbl"><table>
+<tr><th>Hiện tượng</th><th>Nguyên nhân thường gặp</th><th>Cách xử lý</th></tr>
+<tr><td>Luôn là “Thay thế bằng tỷ giá tham chiếu”</td><td>Chưa có proxy hoặc dán thiếu <code>?url=</code></td><td>Làm mục 3; kiểm tra lại đường dẫn proxy.</td></tr>
+<tr><td>Proxy báo “host not allowed”</td><td>Tên miền chưa có trong <code>ALLOW</code></td><td>Thêm tên miền, Deploy lại worker.</td></tr>
+<tr><td>Báo “không thấy bảng tỷ giá”</td><td>Trang dựng bằng JavaScript</td><td>Tìm API ở mục 5.</td></tr>
+<tr><td>Có số nhưng lệch sao kê</td><td>Thẻ dùng cột tỷ giá khác hoặc khác ngày ghi nợ</td><td>Đối chiếu một giao dịch (mục 7).</td></tr>
+<tr><td>Đọc số hóa đơn không chạy ngoại tuyến</td><td>Chưa mở “Đọc số” lần nào khi có mạng</td><td>Bấm “Đọc số” một lần khi có mạng.</td></tr>
+<tr><td>Không cài được PWA</td><td>Không chạy qua HTTPS</td><td>Đưa lên GitHub Pages, Cloudflare Pages hoặc Netlify.</td></tr>
+</table></div>
+<footer>Kansan · eleventh8. Số liệu mang tính ước lượng, không phải tư vấn tài chính; số tiền thật do ngân hàng phát hành thẻ quyết định.</footer>
+</main>
+</body>
+</html>
