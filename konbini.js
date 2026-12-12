@@ -78,6 +78,8 @@ const KONBINI = {
                 [1000, '💵', 'Tờ 1.000 THB', 'Ăn uống và mua sắm vặt cả ngày']] }
 };
 
+// Chuỗi thuần tiếng Anh (không có dấu tiếng Việt) dùng Hammersmith One, còn lại dùng Be Vietnam Pro.
+const fontFor = (s) => (/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(s) ? 'font-vi' : 'font-latin');
 const KB_KEY = 'kansan_pwa_konbini';
 const kb = { country: 'JP', basis: 'sell', round: true, target: 'VND', mode: 'table', qty: {} };
 
@@ -161,8 +163,8 @@ function renderKonbini() {
        <span class="font-latin">${k}</span><small class="font-vi">${v.name}</small></button>`).join('');
   const unit = c.cur === 'JPY' || c.cur === 'KRW' ? 100 : 1;
   const refNote = (state.rateData?.filled || []).includes(c.cur) ? ` <em>Ngân hàng không niêm yết ${c.cur}, đang dùng tỷ giá tham chiếu.</em>` : '';
-  $('kbContext').innerHTML = `<div class="font-vi"><strong>${c.store}</strong><span>${c.tax}${refNote}</span></div>
-    <div class="kb-ctx-rate font-latin">${rate ? `${unit} ${c.cur} ≈ ${kbMoney(kbConvert(unit, c.cur, kb.target), kb.target)} ${kb.target}` : '…'}</div>`;
+  $('kbContext').innerHTML = `<div class="font-vi"><strong class="font-latin">${c.store}</strong><span>${c.tax}${refNote}</span></div>
+    <div class="kb-ctx-rate font-latin">${rate ? (() => { const m = kbMoney(kbConvert(unit, c.cur, kb.target), kb.target); return `${unit} ${c.cur} ${m.startsWith('≈') ? '' : '= '}${m} ${kb.target}`; })() : '…'}</div>`;
   document.querySelectorAll('#kbBasis button').forEach((b) => b.classList.toggle('on', b.dataset.basis === kb.basis));
   $('kbRound').checked = kb.round;
   $('kbUnit').textContent = c.cur;
@@ -172,7 +174,7 @@ function renderKonbini() {
     return `<div class="kb-item ${d.q ? 'selected' : ''}" data-idx="${i}">
       <div class="kb-top">
         <span class="kb-emoji" aria-hidden="true">${emoji}</span>
-        <div class="kb-text"><div class="kb-price font-latin">${d.priceHtml}</div><div class="kb-name font-vi">${escapeHtml(name)}</div><div class="kb-note font-vi">${escapeHtml(note)}</div></div>
+        <div class="kb-text"><div class="kb-price font-latin">${d.priceHtml}</div><div class="kb-name ${fontFor(name)}">${escapeHtml(name)}</div><div class="kb-note ${fontFor(note)}">${escapeHtml(note)}</div></div>
         <button type="button" class="kb-conv" data-copy="" title="Bấm để sao chép"><div class="kb-conv-val font-latin">${d.convHtml}</div><div class="kb-conv-hint font-vi">${d.hint}</div></button>
       </div>
       <div class="kb-ctl">
@@ -191,12 +193,13 @@ function renderKonbini() {
 }
 
 function kbQuick() {
-  const c = KONBINI[kb.country], v = parseLocaleNumber($('kbPrice').value);
+  const c = KONBINI[kb.country], v = parseViField($('kbPrice').value);
   const out = isFinite(v) ? kbConvert(v, c.cur, kb.target) : NaN;
   $('kbOut').textContent = isFinite(out) ? `${kbMoney(out, kb.target)} ${kb.target}` : '—';
 }
 
 function setMode(m) {
+  if (m === 'recap') m = 'tally';
   kb.mode = ['konbini', 'tally'].includes(m) ? m : 'table';
   $('viewTable').hidden = kb.mode !== 'table';
   $('viewKonbini').hidden = kb.mode !== 'konbini';
@@ -242,14 +245,15 @@ const PROBE_TEXT = {
 };
 function probeRow(id, title, cls, text, link) {
   let el = document.querySelector(`#probe-${id}`);
-  if (!el) { $('checkResults').insertAdjacentHTML('beforeend', `<div class="probe" id="probe-${id}"><strong></strong><span></span></div>`); el = document.querySelector(`#probe-${id}`); }
+  if (!el) { $('checkResults').insertAdjacentHTML('beforeend', `<div class="probe" id="probe-${id}"><strong class="font-latin"></strong><span></span></div>`); el = document.querySelector(`#probe-${id}`); }
   el.className = 'probe ' + cls;
   el.querySelector('strong').textContent = title;
+  el.querySelector('strong').className = 'font-latin';
   const span = el.querySelector('span');
   span.textContent = text;
   if (link) {
     const a = document.createElement('a');
-    a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = link; a.style.wordBreak = 'break-all';
+    a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.className = 'font-latin'; a.textContent = link; a.style.wordBreak = 'break-all';
     span.append(document.createElement('br'), 'Mở thử trực tiếp: ', a);
   }
 }

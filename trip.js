@@ -1,4 +1,4 @@
-/* Kansan · Trip Tally: cộng dồn chi tiêu chuyến đi và ước tính dư nợ thẻ (chưa gồm phí giao dịch) */
+/* Kansan · Recap: cộng dồn chi tiêu chuyến đi và ước tính dư nợ thẻ (chưa gồm phí giao dịch) */
 const TRIP_KEY = 'kansan_trip_tally_v2';
 const trip = { entries: [], currency: 'JPY' };
 
@@ -19,7 +19,7 @@ const tripFmt = (v, c) => formatNumber(v, c);
 const tripVnd = (v) => `${formatNumber(Math.round(v), 'VND')} ₫`;
 
 function tripPreview() {
-  const amt = parseLocaleNumber($('tallyAmountInput').value) || 0;
+  const amt = parseViField($('tallyAmountInput').value) || 0;
   $('tallyLiveVnd').textContent = `≈ ${tripVnd(amt * tripRate($('tallyCurrencySelect').value))}`;
 }
 
@@ -42,14 +42,14 @@ function renderTally() {
   $('tallyGrandTotalVnd').textContent = tripVnd(now);
   $('tallyAtEntry').textContent = trip.entries.length ? `Theo tỷ giá lúc nhập: ${tripVnd(atEntry)}` : '';
   const usedRef = [...new Set(trip.entries.map((e) => e.currency))].filter((c) => (state.rateData?.filled || []).includes(c));
-  $('tallyRateSource').textContent = tripSourceLabel() + (usedRef.length ? ` · ${usedRef.join(', ')} theo tỷ giá tham chiếu (ngân hàng không niêm yết)` : '');
+  $('tallyRateSource').innerHTML = escapeHtml(tripSourceLabel()).replace(/^([^·(]+)/, '<span class="font-latin">$1</span>') + (usedRef.length ? ` · ${usedRef.join(', ')} theo tỷ giá tham chiếu (ngân hàng không niêm yết)` : '');
   const by = {};
   trip.entries.forEach((e) => { by[e.currency] = (by[e.currency] || 0) + e.amount; });
   $('tallyCurrencyBreakdown').textContent = Object.entries(by).map(([c, v]) => `${tripFmt(v, c)} ${c}`).join(' + ') || '0';
 }
 
 function addEntry(amount, currency) {
-  const n = typeof amount === 'number' ? amount : parseLocaleNumber(amount);
+  const n = typeof amount === 'number' ? amount : parseViField(amount);
   if (!n || n <= 0) { showToast('Nhập số tiền lớn hơn 0 để cộng'); $('tallyAmountInput').focus(); return; }
   const d = new Date();
   trip.entries.unshift({
@@ -85,7 +85,7 @@ async function scanPhoto(file) {
     if (res.currency) { if (![...sel.options].some((o) => o.value === res.currency)) sel.add(new Option(res.currency, res.currency)); sel.value = res.currency; }
     const where = res.engine === 'Gemini Vision' ? 'Ảnh đã được gửi tới Google Gemini để đọc.' : 'Ảnh chỉ xử lý trên máy và đã giải phóng khỏi RAM.';
     if (res.amount > 0) {
-      $('tallyAmountInput').value = String(res.amount); tripPreview(); ocrChips(res.alternatives, res.currency, res.amount);
+      $('tallyAmountInput').value = numToField(res.amount); tripPreview(); ocrChips(res.alternatives, res.currency, res.amount);
       st.innerHTML = `Đã đọc <strong>${tripFmt(res.amount, res.currency)} ${res.currency}</strong> (${res.engine}). Hãy đối chiếu với hóa đơn. ${where}`;
     } else {
       st.textContent = `Không thấy rõ số tổng (${res.engine}). Hãy nhập tay. ${where}`;
@@ -109,7 +109,7 @@ function tripCsv() {
   rows.push(['', 'TONG_CONG_VND', '', '', a, b, '']);
   const url = URL.createObjectURL(new Blob(['\uFEFF' + rows.map((r) => r.join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8;' }));
   const el = document.createElement('a');
-  el.href = url; el.download = `Kansan-Trip-Tally-${new Date().toISOString().slice(0, 10)}.csv`;
+  el.href = url; el.download = `Kansan-Recap-${new Date().toISOString().slice(0, 10)}.csv`;
   document.body.appendChild(el); el.click(); el.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   showToast('Đã tải file CSV tổng kết chuyến đi');
@@ -117,7 +117,7 @@ function tripCsv() {
 
 function tripCopy() {
   if (!trip.entries.length) return showToast('Chưa có khoản chi nào để sao chép');
-  const lines = ['KANSAN · TRIP TALLY', `Tỷ giá: ${tripSourceLabel()} (chưa gồm phí giao dịch)`];
+  const lines = ['KANSAN · RECAP', `Tỷ giá: ${tripSourceLabel()} (chưa gồm phí giao dịch)`];
   let sum = 0;
   [...trip.entries].reverse().forEach((e, i) => {
     const v = e.amount * tripRate(e.currency); sum += v;
@@ -143,7 +143,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('tallyAddBtn').addEventListener('click', () => addEntry($('tallyAmountInput').value, $('tallyCurrencySelect').value));
   $('tallyOcrCandidates').addEventListener('click', (e) => {
     const b = e.target.closest('.ocr-chip'); if (!b) return;
-    $('tallyAmountInput').value = b.dataset.val; tripPreview();
+    $('tallyAmountInput').value = numToField(Number(b.dataset.val)); tripPreview();
     $('tallyOcrCandidates').querySelectorAll('.ocr-chip').forEach((x) => x.classList.toggle('active', x === b));
   });
   $('tallyList').addEventListener('click', (e) => {
@@ -155,6 +155,6 @@ document.addEventListener('DOMContentLoaded', () => {
   $('tallyCopyBtn').addEventListener('click', tripCopy);
   $('tallyResetBtn').addEventListener('click', () => {
     if (!trip.entries.length) return;
-    if (confirm('Xóa toàn bộ danh sách chi tiêu chuyến đi? Hãy xuất CSV trước nếu cần.')) { trip.entries = []; saveTrip(); renderTally(); showToast('Đã xóa Trip'); }
+    if (confirm('Xóa toàn bộ danh sách chi tiêu chuyến đi? Hãy xuất CSV trước nếu cần.')) { trip.entries = []; saveTrip(); renderTally(); showToast('Đã xóa Recap'); }
   });
 });

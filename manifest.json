@@ -91,9 +91,9 @@
       ]
     },
     {
-      "name": "Trip Tally",
-      "short_name": "Tally",
-      "url": "./index.html?mode=tally",
+      "name": "Recap",
+      "short_name": "Recap",
+      "url": "./index.html?mode=recap",
       "icons": [
         {
           "src": "./icons/icon-96.png",

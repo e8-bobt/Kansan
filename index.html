@@ -36,7 +36,6 @@
       </div>
 
       <div class="e8-header-actions">
-        <button id="installPwaBtn" class="header-btn font-vi" style="display:none" title="Cài đặt ứng dụng">Cài đặt App</button>
         <button id="refreshBtn" class="header-btn icon-only font-latin" title="Cập nhật tỷ giá" aria-label="Cập nhật tỷ giá">↻</button>
         <button id="openSettingsBtn" class="header-btn font-vi" aria-label="Cài đặt">Cài đặt</button>
       </div>
@@ -45,8 +44,8 @@
 
   <nav class="mode-tabs" role="tablist" aria-label="Chế độ">
     <button type="button" class="mode-tab font-vi" role="tab" data-mode="table">Bảng quy đổi</button>
-    <button type="button" class="mode-tab font-vi" role="tab" data-mode="konbini">Konbini <span class="tab-badge">Du lịch</span></button>
-    <button type="button" class="mode-tab font-vi" role="tab" data-mode="tally">Trip Tally</button>
+    <button type="button" class="mode-tab font-latin" role="tab" data-mode="konbini">Konbini <span class="tab-badge">Du lịch</span></button>
+    <button type="button" class="mode-tab font-latin" role="tab" data-mode="tally">Recap</button>
   </nav>
 
   <main class="app-shell">
@@ -102,9 +101,9 @@
       </div>
 
       <div class="currency-pair-bar">
-        <select id="fromCurrency" class="font-vi" aria-label="Đơn vị tiền tệ nguồn"></select>
+        <select id="fromCurrency" class="font-latin" aria-label="Đơn vị tiền tệ nguồn"></select>
         <button id="tableSwapBtn" class="table-swap-btn font-latin" type="button" title="Đổi vị trí 2 cột" aria-label="Đổi vị trí 2 cột">⇄</button>
-        <select id="toCurrency" class="font-vi" aria-label="Đơn vị tiền tệ đích"></select>
+        <select id="toCurrency" class="font-latin" aria-label="Đơn vị tiền tệ đích"></select>
       </div>
 
       <div class="rate-table-wrap">
@@ -122,6 +121,7 @@
     <!-- Konbini mode -->
     <section id="viewKonbini" hidden aria-label="Konbini mode">
       <div class="kb-head">
+        <p class="kb-motto font-latin">one tool to estimate them all</p>
         <div id="kbChips" class="kb-chips" role="group" aria-label="Quốc gia"></div>
         <div id="kbContext" class="kb-context"></div>
       </div>
@@ -152,12 +152,12 @@
       <p class="note font-vi">Mức giá và tên món chỉ là gợi ý để hình dung, không phải bảng giá chính thức. Mặc định tính theo giá <strong>bán ra</strong> vì khi đi du lịch bạn là người mua ngoại tệ, nên số VND sát thực tế hơn. Bấm số tiền quy đổi để sao chép.</p>
     </section>
 
-    <!-- Trip Tally -->
-    <section id="viewTally" hidden aria-label="Trip Tally">
+    <!-- Recap -->
+    <section id="viewTally" hidden aria-label="Recap">
       <div class="tally-card">
         <div class="tally-header-row">
           <div>
-            <h2 class="section-heading font-latin">TRIP TALLY</h2>
+            <h2 class="section-heading font-latin">RECAP</h2>
             <p class="section-sub font-vi">Cộng dồn chi tiêu cả chuyến và ước tính khoản phải trả cho thẻ cuối kỳ.</p>
           </div>
           <span class="privacy-badge font-vi">Lưu trên máy này</span>
@@ -204,10 +204,10 @@
           <div class="tally-footer-actions">
             <button id="tallyExportCsvBtn" class="tally-export-btn font-vi" type="button">Xuất file CSV</button>
             <button id="tallyCopyBtn" class="secondary font-vi" type="button">Copy tổng kết</button>
-            <button id="tallyResetBtn" class="danger font-vi" type="button">Xóa Trip</button>
+            <button id="tallyResetBtn" class="danger font-vi" type="button">Xóa Recap</button>
           </div>
         </div>
-        <p class="tally-privacy-note font-vi">Ước tính chưa gồm phí giao dịch ngoại tệ. Ngân hàng phát hành thẻ tính theo tỷ giá của họ vào ngày ghi nợ, nên con số thật có thể lệch. Hãy đối chiếu một giao dịch với sao kê để biết thẻ của bạn dùng cột tỷ giá nào. Danh sách chỉ lưu trên trình duyệt này; xuất CSV rồi bấm <strong>Xóa Trip</strong> sau chuyến đi.</p>
+        <p class="tally-privacy-note font-vi">Ước tính chưa gồm phí giao dịch ngoại tệ. Ngân hàng phát hành thẻ tính theo tỷ giá của họ vào ngày ghi nợ, nên con số thật có thể lệch. Hãy đối chiếu một giao dịch với sao kê để biết thẻ của bạn dùng cột tỷ giá nào. Danh sách chỉ lưu trên trình duyệt này; xuất CSV rồi bấm <strong>Xóa Recap</strong> sau chuyến đi.</p>
       </div>
     </section>
 

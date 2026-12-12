@@ -128,7 +128,7 @@ node tools/check-banks.mjs --proxy https://ten-cua-ban.workers.dev/?url=</pre></
 <div class="note">Một số API cần cookie, mã phiên hoặc phương thức POST. Kansan chỉ gọi GET công khai, nên những API đó không dùng được, khi ấy hãy chuyển sang nguồn khác. Địa chỉ API của ngân hàng có thể đổi mà không báo trước, nút kiểm tra sẽ cho bạn biết khi nào hỏng. Chỉ đọc dữ liệu công khai cho mục đích cá nhân và tôn trọng điều khoản sử dụng của từng website.</div>
 
 <h2 id="gemini"><span>6</span>Đọc hóa đơn bằng Gemini (tùy chọn)</h2>
-<p>Nút <strong>Đọc số</strong> trong Trip Tally mặc định dùng OCR ngay trên máy (Tesseract). Lần đầu cần mạng để tải bộ đọc chữ, sau đó dùng được ngoại tuyến. Nếu OCR đọc kém hóa đơn của bạn, có thể bật Gemini:</p>
+<p>Nút <strong>Đọc số</strong> trong Recap mặc định dùng OCR ngay trên máy (Tesseract). Lần đầu cần mạng để tải bộ đọc chữ, sau đó dùng được ngoại tuyến. Nếu OCR đọc kém hóa đơn của bạn, có thể bật Gemini:</p>
 <ol>
   <li>Vào <code>aistudio.google.com</code>, đăng nhập và tạo API key.</li>
   <li>Nếu có thể, giới hạn key theo địa chỉ web của app (HTTP referrer) và đặt hạn mức thấp.</li>
@@ -138,10 +138,10 @@ node tools/check-banks.mjs --proxy https://ten-cua-ban.workers.dev/?url=</pre></
 
 <h2 id="du-no"><span>7</span>Ước tính dư nợ thẻ</h2>
 <ul>
-  <li>Chọn ngân hàng phát hành thẻ của bạn ở ô chọn nguồn, rồi dùng Konbini hoặc Trip Tally. Số VND ước tính theo tỷ giá <strong>bán ra</strong> của ngân hàng đó (mặc định), có nút đổi sang mua vào.</li>
-  <li>Trip Tally hiện hai con số: theo tỷ giá hiện tại (dự báo sát nhất vì thẻ thường được quy đổi vào ngày ghi nợ) và theo tỷ giá lúc bạn nhập.</li>
+  <li>Chọn ngân hàng phát hành thẻ của bạn ở ô chọn nguồn, rồi dùng Konbini hoặc Recap. Số VND ước tính theo tỷ giá <strong>bán ra</strong> của ngân hàng đó (mặc định), có nút đổi sang mua vào.</li>
+  <li>Recap hiện hai con số: theo tỷ giá hiện tại (dự báo sát nhất vì thẻ thường được quy đổi vào ngày ghi nợ) và theo tỷ giá lúc bạn nhập.</li>
   <li><strong>Chưa gồm phí giao dịch ngoại tệ</strong> và các phí khác của thẻ.</li>
-  <li>Mỗi ngân hàng quy đổi theo cách riêng (cột mua hay bán, chuyển khoản hay tiền mặt, ngày áp dụng). Hãy lấy <strong>một giao dịch thật</strong> trên sao kê, nhập vào Trip Tally rồi so số VND. Nếu lệch, thử đổi “Bán ra/Mua vào” và loại tỷ giá trong Cài đặt cho tới khi khớp.</li>
+  <li>Mỗi ngân hàng quy đổi theo cách riêng (cột mua hay bán, chuyển khoản hay tiền mặt, ngày áp dụng). Hãy lấy <strong>một giao dịch thật</strong> trên sao kê, nhập vào Recap rồi so số VND. Nếu lệch, thử đổi “Bán ra/Mua vào” và loại tỷ giá trong Cài đặt cho tới khi khớp.</li>
 </ul>
 
 <h2 id="su-co"><span>8</span>Gỡ lỗi nhanh</h2>

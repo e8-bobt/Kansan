@@ -290,7 +290,7 @@ async function fetchBankOrReferenceRates({ bank, rateType, customBanks, corsProx
       };
     }
 
-    // Loại tiền ngân hàng không niêm yết: bổ sung bằng tỷ giá tham chiếu (có ghi rõ) để Konbini/Trip Tally không bị trống hoặc ra 0.
+    // Loại tiền ngân hàng không niêm yết: bổ sung bằng tỷ giá tham chiếu (có ghi rõ) để Konbini/Recap không bị trống hoặc ra 0.
     const filled = [];
     const missing = Object.keys(CURRENCY_META).filter((c) => c !== 'VND' && !ratesVndPerUnit[c]?.buy);
     if (missing.length) {
@@ -427,6 +427,82 @@ function parseLocaleNumber(str) {
   return isFinite(n) ? n : NaN;
 }
 
+/** Ô số tự nhập luôn hiển thị kiểu Việt: "." ngăn nghìn, "," thập phân. Đọc chính xác theo quy ước đó. */
+function parseViField(str) {
+  const s = String(str ?? '').trim().replace(/\./g, '').replace(',', '.');
+  if (!s || !/^\d*\.?\d*$/.test(s) || s === '.') return NaN;
+  return parseFloat(s);
+}
+/** Số → chuỗi hiển thị trong ô số (1280 → "1.280", 14.5 → "14,5"). */
+function numToField(n) {
+  return isFinite(n) ? new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 6 }).format(n) : '';
+}
+
+/**
+ * Tự chèn dấu phân cách nghìn khi gõ. Quy ước: gõ "," = thập phân; gõ "." = thập phân, trừ khi
+ * (a) gõ tiếp "." lần nữa hoặc (b) đúng 3 chữ số theo sau và phần nguyên khác 0 → hiểu là dấu ngăn nghìn (số tiền ít khi có 3 chữ số thập phân).
+ * Dán văn bản: dùng parseLocaleNumber rồi định dạng lại.
+ * Trả về { text, caret, dotDec } (dotDec: dấu thập phân hiện tại do người dùng gõ bằng ".").
+ */
+function formatNumField(raw, caret, data, inputType, prevText, prevDotDec) {
+  inputType = inputType || ''; prevText = prevText || '';
+  if (/^(insertFromPaste|insertFromDrop|insertReplacementText)/.test(inputType) || (data && data.length > 1)) {
+    const n = parseLocaleNumber(String(raw).replace(/[^\d.,\s]/g, ''));
+    const text = isFinite(n) ? numToField(n) : '';
+    return { text, caret: text.length, dotDec: false };
+  }
+  const isDel = /^delete/.test(inputType);
+  let s = String(raw), c = Math.max(0, Math.min(caret == null ? s.length : caret, s.length));
+  s = s.slice(0, c).replace(/[^\d.,]/g, '') + '\u0001' + s.slice(c).replace(/[^\d.,]/g, '');   // \u0001 đánh dấu con trỏ
+  let typed = data;
+  if (typed == null && /^insert/.test(inputType)) { const i = s.indexOf('\u0001'); typed = i > 0 ? s[i - 1] : null; }
+  const prevDigits = prevText.replace(/\D/g, '');
+  const prevDec = prevText.includes(',');
+
+  // Gỡ ký tự phân cách vừa gõ ra khỏi chuỗi để quyết định ý nghĩa của nó
+  const ci = s.indexOf('\u0001');
+  let sepTyped = (typed === ',' || typed === '.') && ci > 0 && s[ci - 1] === typed;
+  let decIdx = -1, dotDec = false;
+  if (sepTyped) {
+    s = s.slice(0, ci - 1) + s.slice(ci);                  // bỏ ký tự vừa gõ; ci-1 là vị trí của nó
+    if (prevDec && prevDotDec && typed === '.') { sepTyped = false; /* hiểu dấu "." trước là ngăn nghìn */ s = s.replace(',', ''); }
+    else if (prevDec) { sepTyped = false; }                 // đã có thập phân: bỏ qua dấu vừa gõ
+    else { s = s.slice(0, ci - 1) + (typed === ',' ? ',' : '.') + s.slice(ci - 1); decIdx = 1; dotDec = typed === '.'; }
+  }
+  // Chuẩn hóa: các dấu "." còn lại là dấu ngăn nghìn do app chèn; "," là thập phân
+  let work = s, cp = work.indexOf('\u0001');
+  let hasDec = false, intD = '', fracD = '', dc = 0, seenCaret = false, inFrac = false;
+  const typedDecPos = sepTyped ? work.indexOf(typed === ',' ? ',' : '.', Math.max(0, cp - 1)) : -1;
+  for (let i = 0; i < work.length; i++) {
+    const ch = work[i];
+    if (ch === '\u0001') { seenCaret = true; continue; }
+    if (/\d/.test(ch)) { if (inFrac) fracD += ch; else intD += ch; if (!seenCaret) dc++; continue; }
+    if (ch === ',' || (ch === '.' && i === typedDecPos)) { if (!hasDec) { hasDec = true; inFrac = true; } }
+  }
+  if (!hasDec) dotDec = false; else if (!sepTyped) dotDec = !!prevDotDec && prevDec;
+
+  // Xóa: nếu chỉ mất một dấu phân cách (chữ số không đổi) thì xóa luôn chữ số kế bên để con trỏ không bị kẹt
+  if (isDel && (intD + fracD) === prevDigits && hasDec === prevDec && prevDigits.length) {
+    const all = intD + fracD; let idx = /Backward/.test(inputType) ? dc - 1 : dc;
+    if (idx >= 0 && idx < all.length) {
+      if (idx < intD.length) intD = intD.slice(0, idx) + intD.slice(idx + 1); else { const f = idx - intD.length; fracD = fracD.slice(0, f) + fracD.slice(f + 1); }
+      if (/Backward/.test(inputType)) dc--;
+    }
+  }
+  intD = intD.slice(0, 15); fracD = fracD.slice(0, 8);
+  if (intD.length > 1 && /^0/.test(intD)) { const t = intD.replace(/^0+/, '') || '0'; dc = Math.max(0, dc - (intD.length - t.length)); intD = t; }
+  if (hasDec && intD === '') { intD = '0'; dc += 1; }
+  // "1.280" / "163.000" gõ bằng dấu chấm → ngăn nghìn, không phải thập phân
+  if (hasDec && dotDec && fracD.length === 3 && /^[1-9]\d*$/.test(intD)) { intD += fracD; fracD = ''; hasDec = false; dotDec = false; }
+  const grouped = intD.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const text = grouped + (hasDec ? ',' + fracD : '');
+  // Đặt con trỏ sau chữ số thứ dc
+  let pos = 0, seen = 0;
+  if (dc > 0) { for (pos = 0; pos < text.length; pos++) { if (/\d/.test(text[pos])) { seen++; if (seen === dc) { pos++; break; } } } }
+  if (sepTyped && hasDec && seen >= intD.length - 0 && dc >= intD.length) pos = text.indexOf(',') + 1;
+  return { text, caret: Math.min(pos, text.length), dotDec };
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { pingProxy, parseLocaleNumber, BANKS, parseHtml, parseJson, probeBank, fetchWithOptionalProxy, convertAmount };
+  module.exports = { formatNumField, parseViField, numToField, pingProxy, parseLocaleNumber, BANKS, parseHtml, parseJson, probeBank, fetchWithOptionalProxy, convertAmount };
 }

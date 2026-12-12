@@ -14,7 +14,6 @@ let state = {
   customBanks: [],
   rateData: null,
   expandedKey: null, // Only one row expanded at a time ("đóng lại bấm vào 2 hiện ra...")
-  deferredInstallPrompt: null
 };
 
 /**
@@ -190,7 +189,7 @@ function recalculateCustomInputs(source = 'from') {
   if (!state.rateData?.ratesVndPerUnit) return;
   const { fromCurrency, toCurrency } = state.settings;
   if (source === 'from') {
-    const raw = parseLocaleNumber($('customFromInput').value);
+    const raw = parseViField($('customFromInput').value);
     if (isNaN(raw) || $('customFromInput').value === '') {
       $('customToInput').value = '';
       return;
@@ -198,7 +197,7 @@ function recalculateCustomInputs(source = 'from') {
     const converted = convertAmount(raw, fromCurrency, toCurrency, state.rateData.ratesVndPerUnit);
     $('customToInput').value = formatNumber(converted, toCurrency);
   } else {
-    const raw = parseLocaleNumber($('customToInput').value);
+    const raw = parseViField($('customToInput').value);
     if (isNaN(raw) || $('customToInput').value === '') {
       $('customFromInput').value = '';
       return;
@@ -275,7 +274,7 @@ function renderCustomSourcesList() {
   for (const item of state.customBanks) {
     const row = document.createElement('div');
     row.className = 'source-item';
-    row.innerHTML = `<div><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.url)}</small></div>`;
+    row.innerHTML = `<div><strong class="font-latin">${escapeHtml(item.name)}</strong><small class="font-latin">${escapeHtml(item.url)}</small></div>`;
     const btn = document.createElement('button');
     btn.className = 'danger';
     btn.textContent = 'Xóa';
@@ -373,10 +372,19 @@ function initEvents() {
   $('calcSwapBtn').addEventListener('click', swapCurrencies);
 
   // Custom amount inputs (two-way live calculation)
-  // Ô số tự nhập là type=text: giá trị hiển thị có dấu phân cách nghìn (2.564.000) mà type=number sẽ xóa hoặc hiểu sai.
-  document.querySelectorAll('input[data-num]').forEach((el) => el.addEventListener('input', () => {
-    if (/[^\d.,\s]/.test(el.value)) el.value = el.value.replace(/[^\d.,\s]/g, '');
-  }));
+  // Ô số tự nhập là type=text: tự chèn dấu "." ngăn nghìn và "," thập phân khi gõ (xem formatNumField trong rates.js).
+  document.querySelectorAll('input[data-num]').forEach((el) => {
+    el.addEventListener('beforeinput', () => {
+      if (el.value !== el._last) el._dotDec = false;       // giá trị do mã ghi vào, không phải do gõ
+      el._prev = el.value;
+    });
+    el.addEventListener('input', (e) => {
+      const r = formatNumField(el.value, el.selectionStart, e.data, e.inputType, el._prev || '', !!el._dotDec);
+      el._dotDec = r.dotDec;
+      if (r.text !== el.value) { el.value = r.text; try { el.setSelectionRange(r.caret, r.caret); } catch {} }
+      el._last = el.value;
+    });
+  });
   $('customFromInput').addEventListener('input', () => recalculateCustomInputs('from'));
   $('customToInput').addEventListener('input', () => recalculateCustomInputs('to'));
 
@@ -499,21 +507,6 @@ function initEvents() {
     renderCustomSourcesList();
     $('addSourceStatus').textContent = 'Đã thêm nguồn mới.';
     refreshRates(true);
-  });
-
-  // PWA Install Prompt
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    state.deferredInstallPrompt = e;
-    $('installPwaBtn').style.display = 'inline-flex';
-  });
-
-  $('installPwaBtn').addEventListener('click', async () => {
-    if (!state.deferredInstallPrompt) return;
-    state.deferredInstallPrompt.prompt();
-    await state.deferredInstallPrompt.userChoice;
-    state.deferredInstallPrompt = null;
-    $('installPwaBtn').style.display = 'none';
   });
 }
 

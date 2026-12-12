@@ -1,4 +1,4 @@
-# Kansan PWA (v2.5.6)
+# Kansan PWA (v2.6.1)
 
 > **Not all those who travel do math.**
 
@@ -6,8 +6,8 @@ PWA cho người đi du lịch/công tác nước ngoài: xem nhanh giá hàng h
 
 ## Ba chế độ
 1. **Bảng quy đổi**: quy đổi hai chiều và bảng mốc `1 → 100K`.
-2. **Konbini**: 9 điểm đến (US, JP, DE, IT, ES, FR, GB, KR, TH), thanh trượt số lượng, tổng tiền, chọn tiền tệ đích, bán ra/mua vào, dự trù tiền mặt.
-3. **Trip Tally**: cộng dồn chi tiêu (nhập tay hoặc đọc số từ hóa đơn), hiện dư nợ thẻ ước tính theo tỷ giá hiện tại và theo tỷ giá lúc nhập, xuất CSV, copy tổng kết.
+2. **Konbini** (motto: *one tool to estimate them all*): 9 điểm đến (US, JP, DE, IT, ES, FR, GB, KR, TH), thanh trượt số lượng, tổng tiền, chọn tiền tệ đích, bán ra/mua vào, dự trù tiền mặt.
+3. **Recap**: cộng dồn chi tiêu (nhập tay hoặc đọc số từ hóa đơn), hiện dư nợ thẻ ước tính theo tỷ giá hiện tại và theo tỷ giá lúc nhập, xuất CSV, copy tổng kết.
 
 ## Hướng dẫn mở đủ chức năng
 Mở `guide.html` (cũng có nút trong Cài đặt): kiểm tra nguồn, dựng CORS proxy, thêm ngân hàng, tìm API, bật Gemini, đối chiếu dư nợ thẻ.
