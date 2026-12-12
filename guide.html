@@ -89,8 +89,9 @@ node tools/check-banks.mjs --proxy https://ten-cua-ban.workers.dev/?url=</pre></
 <ol>
   <li>Tạo tài khoản tại <code>dash.cloudflare.com</code>, vào <strong>Workers &amp; Pages → Create → Create Worker</strong>, đặt tên (ví dụ <code>kansan-proxy</code>), bấm <strong>Deploy</strong>.</li>
   <li>Bấm <strong>Edit code</strong>, xóa mã mẫu, dán toàn bộ nội dung file <code>proxy/worker.js</code> trong gói Kansan rồi <strong>Deploy</strong>.</li>
-  <li>Kiểm tra trên trình duyệt: mở <code>https://kansan-proxy.&lt;tài-khoản&gt;.workers.dev/?url=https://www.vpbank.com.vn/ty-gia</code>. Nếu thấy nội dung trang là proxy chạy tốt. Báo “host not allowed” nghĩa là tên miền chưa nằm trong danh sách cho phép.</li>
-  <li>Vào Kansan → <strong>Cài đặt → CORS Proxy</strong>, dán <code>https://kansan-proxy.&lt;tài-khoản&gt;.workers.dev/?url=</code> (nhớ giữ <code>?url=</code> ở cuối), bấm lưu rồi <strong>Kiểm tra 3 ngân hàng</strong>.</li>
+  <li><strong>Lấy đúng địa chỉ:</strong> sau khi Deploy, Cloudflare hiện địa chỉ của Worker (xem lại ở <strong>Workers &amp; Pages → Worker của bạn → Settings → Domains &amp; Routes</strong>, dòng workers.dev). Dạng đúng là <code>https://&lt;tên-worker&gt;.&lt;subdomain-tài-khoản&gt;.workers.dev</code>. Hãy sao chép nguyên văn, đừng tự đoán phần subdomain.</li>
+  <li>Kiểm tra trên trình duyệt: mở <code>https://&lt;địa-chỉ-worker&gt;/?url=https://www.vpbank.com.vn/ty-gia</code>. Nếu thấy nội dung trang là proxy chạy tốt. Báo “host not allowed” nghĩa là tên miền chưa nằm trong danh sách cho phép.</li>
+  <li>Vào Kansan → <strong>Cài đặt → CORS Proxy</strong>, dán <code>https://&lt;địa-chỉ-worker&gt;/?url=</code> (nhớ giữ <code>?url=</code> ở cuối), rồi bấm <strong>Kiểm tra 3 ngân hàng</strong> (nút này đọc đúng địa chỉ đang gõ), cuối cùng <strong>bấm “Lưu thay đổi”</strong> để app dùng proxy khi tải tỷ giá. Nếu chưa lưu, app vẫn gọi thẳng ngân hàng và bị chặn.</li>
 </ol>
 <div class="warn"><strong>Đừng biến proxy thành “proxy mở”.</strong> Danh sách <code>ALLOW</code> trong <code>worker.js</code> là lớp bảo vệ: nếu để trống hoặc cho phép mọi tên miền, người lạ có thể dùng proxy của bạn. Tỷ giá là dữ liệu công khai, không cần gửi mật khẩu hay thông tin tài khoản qua proxy.</div>
 
@@ -146,7 +147,10 @@ node tools/check-banks.mjs --proxy https://ten-cua-ban.workers.dev/?url=</pre></
 <h2 id="su-co"><span>8</span>Gỡ lỗi nhanh</h2>
 <div class="tbl"><table>
 <tr><th>Hiện tượng</th><th>Nguyên nhân thường gặp</th><th>Cách xử lý</th></tr>
+<tr><td>Kiểm tra báo “Trình duyệt không gọi được proxy”</td><td>Địa chỉ proxy sai hoặc thiếu <code>?url=</code>, hoặc Worker đang chạy bản cũ chưa có header CORS</td><td>Dán lại toàn bộ <code>proxy/worker.js</code> bản mới nhất vào Worker và Deploy; kiểm tra địa chỉ.</td></tr>
+<tr><td>Proxy báo OK nhưng ngân hàng “HTTP 403” hoặc “HTTP 502”</td><td>403: tên miền chưa có trong <code>ALLOW</code> hoặc ngân hàng chặn máy chủ Cloudflare. 502: Worker không kết nối được tới ngân hàng</td><td>Kiểm tra <code>ALLOW</code>; thử lại sau; nếu ngân hàng chặn thì cần nguồn khác.</td></tr>
 <tr><td>Luôn là “Thay thế bằng tỷ giá tham chiếu”</td><td>Chưa có proxy hoặc dán thiếu <code>?url=</code></td><td>Làm mục 3; kiểm tra lại đường dẫn proxy.</td></tr>
+<tr><td><code>DNS_PROBE_FINISHED_NXDOMAIN</code> khi mở địa chỉ Worker</td><td>Tên miền không tồn tại: gõ sai địa chỉ, tắt route workers.dev, hoặc DNS máy chưa biết tên mới</td><td>Sao chép lại địa chỉ từ Cloudflare; bật workers.dev ở Settings → Domains &amp; Routes; chờ vài phút; thử mạng khác hoặc đổi DNS sang <code>1.1.1.1</code>.</td></tr>
 <tr><td>Proxy báo “host not allowed”</td><td>Tên miền chưa có trong <code>ALLOW</code></td><td>Thêm tên miền, Deploy lại worker.</td></tr>
 <tr><td>Báo “không thấy bảng tỷ giá”</td><td>Trang dựng bằng JavaScript</td><td>Tìm API ở mục 5.</td></tr>
 <tr><td>Có số nhưng lệch sao kê</td><td>Thẻ dùng cột tỷ giá khác hoặc khác ngày ghi nợ</td><td>Đối chiếu một giao dịch (mục 7).</td></tr>

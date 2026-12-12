@@ -1,4 +1,4 @@
-# Kansan PWA (v2.5.1)
+# Kansan PWA (v2.5.3)
 
 > **Not all those who travel do math.**
 

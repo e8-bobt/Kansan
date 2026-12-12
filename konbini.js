@@ -230,21 +230,46 @@ function renderSourceChip(d) {
 }
 
 const PROBE_TEXT = {
-  network: 'Bị chặn (CORS) hoặc không có mạng. Cần CORS Proxy.',
-  parse: 'Tải được trang nhưng không thấy bảng tỷ giá (trang dựng bằng JavaScript).'
+  network: 'Không đọc được. Chưa có proxy hoặc trình duyệt bị chặn (CORS).',
+  parse: 'Tải được trang nhưng không thấy bảng tỷ giá (trang dựng bằng JavaScript, cần địa chỉ API).',
+  'HTTP 403': 'Bị từ chối: tên miền chưa có trong ALLOW của Worker, hoặc ngân hàng chặn máy chủ Cloudflare.',
+  'HTTP 502': 'Proxy chạy nhưng Worker không kết nối được tới trang ngân hàng.'
 };
+function probeRow(id, title, cls, text) {
+  let el = document.querySelector(`#probe-${id}`);
+  if (!el) { $('checkResults').insertAdjacentHTML('beforeend', `<div class="probe" id="probe-${id}"><strong></strong><span></span></div>`); el = document.querySelector(`#probe-${id}`); }
+  el.className = 'probe ' + cls;
+  el.querySelector('strong').textContent = title;
+  el.querySelector('span').textContent = text;
+}
 async function runProbe() {
-  const out = $('checkResults'), btn = $('checkSourcesBtn');
+  const btn = $('checkSourcesBtn');
   btn.disabled = true;
-  out.innerHTML = '';
+  $('checkResults').innerHTML = '';
+  // Dùng đúng địa chỉ đang gõ trong ô CORS Proxy, kể cả khi chưa bấm "Lưu thay đổi".
+  const typed = ($('corsProxyInput')?.value || '').trim();
+  const proxy = typed;
+  if (proxy) {
+    probeRow('proxy', 'CORS Proxy', '', 'Đang gọi thử…');
+    const p = await pingProxy(proxy);
+    if (!p.ok) {
+      probeRow('proxy', 'CORS Proxy', 'fail', p.invalid
+        ? 'Địa chỉ proxy không hợp lệ. Cần dạng https://…workers.dev/?url='
+        : 'Trình duyệt không gọi được proxy. Kiểm tra địa chỉ (có ?url= ở cuối) và Deploy lại Worker bằng bản proxy/worker.js mới nhất (có header CORS).');
+      btn.disabled = false;
+      return;
+    }
+    const unsaved = proxy !== (state.settings.corsProxy || '');
+    probeRow('proxy', 'CORS Proxy', 'ok', `Proxy phản hồi (HTTP ${p.status}).` + (unsaved ? ' Địa chỉ này CHƯA LƯU: bấm “Lưu thay đổi” để app dùng khi tải tỷ giá.' : ''));
+  } else {
+    probeRow('proxy', 'CORS Proxy', 'fail', 'Chưa nhập địa chỉ proxy, các ngân hàng sẽ bị trình duyệt chặn.');
+  }
   for (const id of Object.keys(BANKS)) {
-    out.insertAdjacentHTML('beforeend', `<div class="probe" id="probe-${id}"><strong>${BANKS[id].name}</strong><span>Đang kiểm tra…</span></div>`);
-    const r = await probeBank(id, state.settings.corsProxy);
-    const el = document.querySelector(`#probe-${id}`);
-    el.className = 'probe ' + (r.ok ? 'ok' : 'fail');
-    el.querySelector('span').textContent = r.ok
+    probeRow(id, BANKS[id].name, '', 'Đang kiểm tra…');
+    const r = await probeBank(id, proxy);
+    probeRow(id, BANKS[id].name, r.ok ? 'ok' : 'fail', r.ok
       ? `Lấy được ${r.count} loại tiền (${r.kind === 'api' ? 'API' : 'trang'}) · USD ${r.has.USD ? '✓' : '✗'} JPY ${r.has.JPY ? '✓' : '✗'} EUR ${r.has.EUR ? '✓' : '✗'}`
-      : (PROBE_TEXT[r.reason] || `Lỗi ${r.reason}`);
+      : (PROBE_TEXT[r.reason] || `Lỗi ${r.reason}`));
   }
   btn.disabled = false;
 }

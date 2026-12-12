@@ -176,13 +176,23 @@ function parseJson(text) {
 
 async function fetchWithOptionalProxy(url, corsProxy) {
   const target = corsProxy ? `${corsProxy}${encodeURIComponent(url)}` : url;
-  const r = await fetch(target, {
-    cache: 'no-store',
-    credentials: 'omit',
-    headers: { Accept: 'application/json,text/html,*/*' }
-  });
+  // Qua proxy: yêu cầu "đơn giản" (không header tùy biến, không cache:'no-store') để trình duyệt không gửi preflight.
+  const init = corsProxy
+    ? { credentials: 'omit' }
+    : { cache: 'no-store', credentials: 'omit', headers: { Accept: 'application/json,text/html,*/*' } };
+  const r = await fetch(target, init);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.text();
+}
+
+/** Gọi thử proxy: trả ok=true nếu trình duyệt đọc được phản hồi (tức là proxy chạy và có header CORS). */
+async function pingProxy(corsProxy) {
+  let base;
+  try { base = new URL(String(corsProxy).split('?')[0]); } catch { return { ok: false, invalid: true }; }
+  try {
+    const r = await fetch(`${base.origin}${base.pathname}?ping=1`, { credentials: 'omit' });
+    return { ok: true, status: r.status };
+  } catch { return { ok: false }; }
 }
 
 async function fetchMarketRates(force = false) {
@@ -397,5 +407,5 @@ function parseLocaleNumber(str) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { parseLocaleNumber, BANKS, parseHtml, parseJson, probeBank, fetchWithOptionalProxy, convertAmount };
+  module.exports = { pingProxy, parseLocaleNumber, BANKS, parseHtml, parseJson, probeBank, fetchWithOptionalProxy, convertAmount };
 }

@@ -1,4 +1,4 @@
-const VERSION = 'kansan-pwa-v2.5.1';
+const VERSION = 'kansan-pwa-v2.5.3';
 const SHELL = `${VERSION}-shell`;
 const FONTS = `${VERSION}-fonts`;
 const CORE_ASSETS = [
