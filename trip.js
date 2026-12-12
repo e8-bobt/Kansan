@@ -41,7 +41,8 @@ function renderTally() {
   const atEntry = trip.entries.reduce((s, e) => s + (e.vnd || 0), 0);
   $('tallyGrandTotalVnd').textContent = tripVnd(now);
   $('tallyAtEntry').textContent = trip.entries.length ? `Theo tỷ giá lúc nhập: ${tripVnd(atEntry)}` : '';
-  $('tallyRateSource').textContent = tripSourceLabel();
+  const usedRef = [...new Set(trip.entries.map((e) => e.currency))].filter((c) => (state.rateData?.filled || []).includes(c));
+  $('tallyRateSource').textContent = tripSourceLabel() + (usedRef.length ? ` · ${usedRef.join(', ')} theo tỷ giá tham chiếu (ngân hàng không niêm yết)` : '');
   const by = {};
   trip.entries.forEach((e) => { by[e.currency] = (by[e.currency] || 0) + e.amount; });
   $('tallyCurrencyBreakdown').textContent = Object.entries(by).map(([c, v]) => `${tripFmt(v, c)} ${c}`).join(' + ') || '0';

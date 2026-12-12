@@ -185,14 +185,22 @@ async function fetchWithOptionalProxy(url, corsProxy) {
   return r.text();
 }
 
-/** Gọi thử proxy: trả ok=true nếu trình duyệt đọc được phản hồi (tức là proxy chạy và có header CORS). */
+/**
+ * Gọi thử proxy. ok=true: trình duyệt đọc được phản hồi (proxy chạy và có header CORS).
+ * ok=false, reachable=true: máy chủ có trả lời nhưng thiếu header CORS (Worker chạy sai mã, thường là mã mẫu "Hello World").
+ * ok=false, reachable=false: không tới được (sai tên miền/NXDOMAIN, DNS hoặc nhà mạng chặn, tiện ích chặn quảng cáo).
+ */
 async function pingProxy(corsProxy) {
   let base;
   try { base = new URL(String(corsProxy).split('?')[0]); } catch { return { ok: false, invalid: true }; }
+  const url = `${base.origin}${base.pathname}?ping=1`;
   try {
-    const r = await fetch(`${base.origin}${base.pathname}?ping=1`, { credentials: 'omit' });
-    return { ok: true, status: r.status };
-  } catch { return { ok: false }; }
+    const r = await fetch(url, { credentials: 'omit' });
+    return { ok: true, status: r.status, url };
+  } catch {
+    try { await fetch(url, { mode: 'no-cors', credentials: 'omit' }); return { ok: false, reachable: true, url }; }
+    catch { return { ok: false, reachable: false, url }; }
+  }
 }
 
 async function fetchMarketRates(force = false) {
@@ -282,7 +290,20 @@ async function fetchBankOrReferenceRates({ bank, rateType, customBanks, corsProx
       };
     }
 
+    // Loại tiền ngân hàng không niêm yết: bổ sung bằng tỷ giá tham chiếu (có ghi rõ) để Konbini/Trip Tally không bị trống hoặc ra 0.
+    const filled = [];
+    const missing = Object.keys(CURRENCY_META).filter((c) => c !== 'VND' && !ratesVndPerUnit[c]?.buy);
+    if (missing.length) {
+      let ref = null;
+      try { ref = (await fetchMarketRates(false)).ratesVndPerUnit; } catch {}
+      for (const c of missing) {
+        const v = ref?.[c] || FALLBACK_VND_RATES[c];
+        if (v?.buy && v?.sell) { ratesVndPerUnit[c] = { buy: v.buy, sell: v.sell }; filled.push(c); }
+      }
+    }
+
     const result = {
+      filled,
       bank,
       bankName: cfg.name,
       rateType,

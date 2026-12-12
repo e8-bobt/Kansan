@@ -160,7 +160,8 @@ function renderKonbini() {
     `<button type="button" class="kb-chip ${k === kb.country ? 'on' : ''}" data-country="${k}" aria-pressed="${k === kb.country}">
        <span class="font-latin">${k}</span><small class="font-vi">${v.name}</small></button>`).join('');
   const unit = c.cur === 'JPY' || c.cur === 'KRW' ? 100 : 1;
-  $('kbContext').innerHTML = `<div class="font-vi"><strong>${c.store}</strong><span>${c.tax}</span></div>
+  const refNote = (state.rateData?.filled || []).includes(c.cur) ? ` <em>Ngân hàng không niêm yết ${c.cur}, đang dùng tỷ giá tham chiếu.</em>` : '';
+  $('kbContext').innerHTML = `<div class="font-vi"><strong>${c.store}</strong><span>${c.tax}${refNote}</span></div>
     <div class="kb-ctx-rate font-latin">${rate ? `${unit} ${c.cur} ≈ ${kbMoney(kbConvert(unit, c.cur, kb.target), kb.target)} ${kb.target}` : '…'}</div>`;
   document.querySelectorAll('#kbBasis button').forEach((b) => b.classList.toggle('on', b.dataset.basis === kb.basis));
   $('kbRound').checked = kb.round;
@@ -224,7 +225,11 @@ function renderSourceChip(d) {
     'market-fallback': ['Thay thế bằng tỷ giá tham chiếu', 'warn'],
     offline: ['Ngoại tuyến · ước tính', 'warn']
   };
-  const [text, cls] = map[d.source] || map[d.cached ? 'bank' : 'market'];
+  const [text0, cls0] = map[d.source] || map[d.cached ? 'bank' : 'market'];
+  const f = d.filled || [];
+  const text = f.length ? `${text0} · ${f.length} loại dùng tham chiếu` : text0;
+  const cls = f.length && cls0 === '' ? 'ref' : cls0;
+  el.title = f.length ? `Ngân hàng không niêm yết: ${f.join(', ')}. Các loại này dùng tỷ giá tham chiếu.` : '';
   el.textContent = text;
   el.className = `source-chip font-vi ${cls}`;
 }
@@ -235,12 +240,18 @@ const PROBE_TEXT = {
   'HTTP 403': 'Bị từ chối: tên miền chưa có trong ALLOW của Worker, hoặc ngân hàng chặn máy chủ Cloudflare.',
   'HTTP 502': 'Proxy chạy nhưng Worker không kết nối được tới trang ngân hàng.'
 };
-function probeRow(id, title, cls, text) {
+function probeRow(id, title, cls, text, link) {
   let el = document.querySelector(`#probe-${id}`);
   if (!el) { $('checkResults').insertAdjacentHTML('beforeend', `<div class="probe" id="probe-${id}"><strong></strong><span></span></div>`); el = document.querySelector(`#probe-${id}`); }
   el.className = 'probe ' + cls;
   el.querySelector('strong').textContent = title;
-  el.querySelector('span').textContent = text;
+  const span = el.querySelector('span');
+  span.textContent = text;
+  if (link) {
+    const a = document.createElement('a');
+    a.href = link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = link; a.style.wordBreak = 'break-all';
+    span.append(document.createElement('br'), 'Mở thử trực tiếp: ', a);
+  }
 }
 async function runProbe() {
   const btn = $('checkSourcesBtn');
@@ -253,9 +264,12 @@ async function runProbe() {
     probeRow('proxy', 'CORS Proxy', '', 'Đang gọi thử…');
     const p = await pingProxy(proxy);
     if (!p.ok) {
-      probeRow('proxy', 'CORS Proxy', 'fail', p.invalid
+      const why = p.invalid
         ? 'Địa chỉ proxy không hợp lệ. Cần dạng https://…workers.dev/?url='
-        : 'Trình duyệt không gọi được proxy. Kiểm tra địa chỉ (có ?url= ở cuối) và Deploy lại Worker bằng bản proxy/worker.js mới nhất (có header CORS).');
+        : p.reachable
+          ? 'Máy chủ có trả lời nhưng thiếu header CORS: Worker đang chạy sai mã (thường là mã mẫu “Hello World”) hoặc chưa Deploy bản proxy/worker.js. Mở Edit code, xóa hết, dán lại toàn bộ proxy/worker.js, bấm Deploy.'
+          : 'Không kết nối được tới địa chỉ này: sai tên miền (NXDOMAIN), DNS/nhà mạng chặn, hoặc tiện ích chặn quảng cáo. Mở thử đường dẫn bên dưới trên trình duyệt; nếu không mở được thì đổi mạng hoặc đổi DNS sang 1.1.1.1.';
+      probeRow('proxy', 'CORS Proxy', 'fail', why, p.url);
       btn.disabled = false;
       return;
     }

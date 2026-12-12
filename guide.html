@@ -87,7 +87,7 @@ node tools/check-banks.mjs --proxy https://ten-cua-ban.workers.dev/?url=</pre></
 <h2 id="proxy"><span>3</span>Dựng CORS proxy (Cloudflare Worker)</h2>
 <p>Gói miễn phí của Cloudflare là đủ cho một người dùng.</p>
 <ol>
-  <li>Tạo tài khoản tại <code>dash.cloudflare.com</code>, vào <strong>Workers &amp; Pages → Create → Create Worker</strong>, đặt tên (ví dụ <code>kansan-proxy</code>), bấm <strong>Deploy</strong>.</li>
+  <li>Tạo tài khoản tại <code>dash.cloudflare.com</code>, vào <strong>Workers &amp; Pages → Create → Create Worker</strong>, chọn mẫu <strong>Hello World</strong> (không chọn Pages hay tải tệp tĩnh), đặt tên (ví dụ <code>kansan-rates</code>; phải khác tên nơi bạn đặt chính app), bấm <strong>Deploy</strong>.</li>
   <li>Bấm <strong>Edit code</strong>, xóa mã mẫu, dán toàn bộ nội dung file <code>proxy/worker.js</code> trong gói Kansan rồi <strong>Deploy</strong>.</li>
   <li><strong>Lấy đúng địa chỉ:</strong> sau khi Deploy, Cloudflare hiện địa chỉ của Worker (xem lại ở <strong>Workers &amp; Pages → Worker của bạn → Settings → Domains &amp; Routes</strong>, dòng workers.dev). Dạng đúng là <code>https://&lt;tên-worker&gt;.&lt;subdomain-tài-khoản&gt;.workers.dev</code>. Hãy sao chép nguyên văn, đừng tự đoán phần subdomain.</li>
   <li>Kiểm tra trên trình duyệt: mở <code>https://&lt;địa-chỉ-worker&gt;/?url=https://www.vpbank.com.vn/ty-gia</code>. Nếu thấy nội dung trang là proxy chạy tốt. Báo “host not allowed” nghĩa là tên miền chưa nằm trong danh sách cho phép.</li>
@@ -147,6 +147,9 @@ node tools/check-banks.mjs --proxy https://ten-cua-ban.workers.dev/?url=</pre></
 <h2 id="su-co"><span>8</span>Gỡ lỗi nhanh</h2>
 <div class="tbl"><table>
 <tr><th>Hiện tượng</th><th>Nguyên nhân thường gặp</th><th>Cách xử lý</th></tr>
+<tr><td>Mở <code>…/?ping=1</code> lại ra trang app, không có chữ <code>kansan-proxy ok</code></td><td>Địa chỉ đó đang phục vụ app (bạn đã đặt app lên Worker/Pages cùng tên), không phải mã proxy; hoặc service worker cũ của app trả trang đã lưu</td><td>Tạo <strong>Worker mới tên khác</strong> với mã <code>proxy/worker.js</code> và dùng địa chỉ mới. Mở thử trong cửa sổ ẩn danh để loại trừ bản lưu cũ.</td></tr>
+<tr><td>Kiểm tra báo “Máy chủ có trả lời nhưng thiếu header CORS”</td><td>Worker đang chạy mã mẫu “Hello World” hoặc chưa Deploy <code>worker.js</code></td><td>Edit code → xóa hết → dán lại toàn bộ <code>proxy/worker.js</code> → Deploy. Mở <code>…/?ping=1</code> phải thấy chữ <code>kansan-proxy ok</code>.</td></tr>
+<tr><td>Kiểm tra báo “Không kết nối được tới địa chỉ này”</td><td>Sai tên miền, DNS/nhà mạng chặn, hoặc tiện ích chặn quảng cáo</td><td>Mở đường dẫn “Mở thử trực tiếp” trên trình duyệt; đổi mạng hoặc DNS <code>1.1.1.1</code>; tắt adblock cho trang đó.</td></tr>
 <tr><td>Kiểm tra báo “Trình duyệt không gọi được proxy”</td><td>Địa chỉ proxy sai hoặc thiếu <code>?url=</code>, hoặc Worker đang chạy bản cũ chưa có header CORS</td><td>Dán lại toàn bộ <code>proxy/worker.js</code> bản mới nhất vào Worker và Deploy; kiểm tra địa chỉ.</td></tr>
 <tr><td>Proxy báo OK nhưng ngân hàng “HTTP 403” hoặc “HTTP 502”</td><td>403: tên miền chưa có trong <code>ALLOW</code> hoặc ngân hàng chặn máy chủ Cloudflare. 502: Worker không kết nối được tới ngân hàng</td><td>Kiểm tra <code>ALLOW</code>; thử lại sau; nếu ngân hàng chặn thì cần nguồn khác.</td></tr>
 <tr><td>Luôn là “Thay thế bằng tỷ giá tham chiếu”</td><td>Chưa có proxy hoặc dán thiếu <code>?url=</code></td><td>Làm mục 3; kiểm tra lại đường dẫn proxy.</td></tr>
