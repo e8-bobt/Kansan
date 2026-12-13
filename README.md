@@ -1,6 +1,6 @@
-# Kansan PWA (v2.6.3)
+# Kansan PWA (v2.6.4)
 
-> **Not all those who travel do math.**
+> **Not all those who travel do maths**
 
 PWA cho người đi du lịch/công tác nước ngoài: xem nhanh giá hàng hóa quy ra VND và biết trước khoản phải trả cho thẻ do VPBank, TPBank hoặc Shinhan phát hành (chưa gồm phí giao dịch), theo nhận diện **eleventh8**.
 

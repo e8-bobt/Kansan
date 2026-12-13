@@ -1293,3 +1293,7 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
   /* iOS: dải xanh đặc sát mép trên (kể cả trong Safari, nơi safe-area = 0) để thanh trạng thái hòa cùng màu header */
   body::before { height: max(env(safe-area-inset-top, 0px), 4px); }
 }
+
+/* ---- v2.6.4: motto header viết hoa, cách chữ như motto Konbini ---- */
+.e8-subtitle, .e8-motto { text-transform: uppercase; letter-spacing: .16em; font-size: 12px; line-height: 1.5; white-space: normal; }
+@media (max-width: 380px) { .e8-motto { font-size: 11px; letter-spacing: .12em; } }
