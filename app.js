@@ -6,7 +6,11 @@ const DEFAULT_SETTINGS = {
   fromCurrency: 'USD',
   toCurrency: 'VND',
   corsProxy: '',
-  geminiApiKey: ''
+  geminiApiKey: '',
+  geminiModel: 'gemini-2.5-flash',
+  ocrEngine: 'offline',     // 'offline' (mặc định, ảnh ở lại máy) | 'ai' (gửi ảnh tới Gemini)
+  aiFallback: true,
+  autoCurrency: false
 };
 
 let state = {
@@ -137,8 +141,17 @@ function populateBankSelectors() {
   }
   if ($('quickRateType')) $('quickRateType').value = state.settings.rateType;
   if ($('settingsRateType')) $('settingsRateType').value = state.settings.rateType;
-  if ($('corsProxyInput')) $('corsProxyInput').value = state.settings.corsProxy || '';
-  if ($('geminiApiKeyInput')) $('geminiApiKeyInput').value = state.settings.geminiApiKey || '';
+}
+
+function fillSettingsFields() {
+  $('corsProxyInput').value = state.settings.corsProxy || '';
+  $('geminiApiKeyInput').value = state.settings.geminiApiKey || '';
+  $('geminiModelInput').value = state.settings.geminiModel || '';
+  $('aiFallbackChk').checked = state.settings.aiFallback !== false;
+  $('autoCurrencyChk').checked = !!state.settings.autoCurrency;
+  window._settingsEngine = state.settings.ocrEngine === 'ai' ? 'ai' : 'offline';
+  $('geminiTestStatus').textContent = '';
+  renderOcrEngineUi();
 }
 
 function populateCurrencySelectors() {
@@ -439,6 +452,7 @@ function initEvents() {
   // Settings modal
   $('openSettingsBtn').addEventListener('click', () => {
     populateBankSelectors();
+    fillSettingsFields();
     renderCustomSourcesList();
     $('settingsModal').classList.add('open');
   });
@@ -458,13 +472,32 @@ function initEvents() {
     state.settings.rateType = $('settingsRateType').value;
     state.settings.corsProxy = $('corsProxyInput').value.trim();
     state.settings.geminiApiKey = $('geminiApiKeyInput').value.trim();
+    state.settings.geminiModel = $('geminiModelInput').value.trim() || DEFAULT_SETTINGS.geminiModel;
+    state.settings.ocrEngine = window._settingsEngine === 'ai' ? 'ai' : 'offline';
+    state.settings.aiFallback = $('aiFallbackChk').checked;
+    state.settings.autoCurrency = $('autoCurrencyChk').checked;
     saveSettings();
     populateBankSelectors();
+    renderOcrEngineUi();
     $('settingsSavedStatus').textContent = 'Đã lưu thay đổi';
     setTimeout(() => {
       $('settingsSavedStatus').textContent = '';
     }, 1800);
     refreshRates(true);
+  });
+
+  $('settingsOcrEngine').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-engine]'); if (!b) return;
+    window._settingsEngine = b.dataset.engine; renderOcrEngineUi();
+  });
+  $('testGeminiBtn').addEventListener('click', async () => {
+    const out = $('geminiTestStatus'), btn = $('testGeminiBtn');
+    btn.disabled = true; out.className = 'font-vi'; out.textContent = 'Đang kiểm tra…';
+    try {
+      const name = await testGeminiKey($('geminiApiKeyInput').value.trim(), $('geminiModelInput').value.trim() || DEFAULT_SETTINGS.geminiModel);
+      out.className = 'font-vi ok'; out.textContent = `Khóa hợp lệ, model sẵn sàng: ${name}`;
+    } catch (err) { out.className = 'font-vi fail'; out.textContent = err.message; }
+    btn.disabled = false;
   });
 
   $('addSourceBtn').addEventListener('click', () => {

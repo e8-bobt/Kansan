@@ -40,6 +40,7 @@
         <button id="openSettingsBtn" class="header-btn font-vi" aria-label="Cài đặt">Cài đặt</button>
       </div>
     </div>
+    <p class="e8-motto font-latin">Not all those who travel do math.</p>
   </header>
 
   <nav class="mode-tabs" role="tablist" aria-label="Chế độ">
@@ -66,7 +67,7 @@
       </div>
       <div class="rate-badge-group">
         <span id="unitRateBadge" class="rate-pill font-latin">1 USD = — VND</span>
-        <span id="sourceChip" class="source-chip font-vi"></span>
+        <button id="rateWarn" class="rate-warn" type="button" hidden aria-label="Lưu ý về tỷ giá">!</button>
       </div>
     </section>
 
@@ -163,7 +164,7 @@
           <span class="privacy-badge font-vi">Lưu trên máy này</span>
         </div>
         <div class="tally-entry-box">
-          <input id="tallyPhotoInput" type="file" accept="image/*" capture="environment" hidden>
+          <input id="tallyPhotoInput" type="file" accept="image/*" hidden>
           <div class="tally-input-grid">
             <button id="tallyScanBtn" class="scan-btn font-vi" type="button" title="Chụp hóa đơn để đọc số tiền"><span aria-hidden="true">📷</span> Đọc số</button>
             <div class="tally-amount-wrap">
@@ -174,10 +175,19 @@
             </div>
             <button id="tallyAddBtn" class="tally-add-btn font-vi" type="button">+ Cộng</button>
           </div>
+          <div class="ocr-engine font-vi">
+            <span>Đọc hóa đơn bằng</span>
+            <div id="ocrEngineSeg" class="seg" role="group" aria-label="Cách đọc hóa đơn">
+              <button type="button" data-engine="offline">Offline</button>
+              <button type="button" data-engine="ai">AI online</button>
+            </div>
+            <span id="ocrEngineHint" class="ocr-engine-hint font-vi"></span>
+            <button id="ocrSettingsLink" class="link-btn font-vi" type="button">Cài đặt AI</button>
+          </div>
           <div id="tallyOcrCandidates" class="tally-ocr-candidates" hidden></div>
           <div class="tally-live-line">
             <span id="tallyScanStatus" class="font-vi">Gõ số tiền hoặc bấm <strong>Đọc số</strong> để lấy số tổng từ hóa đơn.</span>
-            <span id="tallyLiveVnd" class="font-latin">≈ 0 ₫</span>
+            <span class="tally-live-right"><span id="tallyWarnSlot"></span><span id="tallyLiveVnd" class="font-latin">≈ 0 ₫</span></span>
           </div>
         </div>
         <div class="kb-opts font-vi">
@@ -200,7 +210,7 @@
               <div id="tallyCurrencyBreakdown" class="tally-sum-breakdown font-latin">0</div>
             </div>
           </div>
-          <div id="tallyRateSource" class="tally-sum-label font-vi"></div>
+          <div class="tally-sum-label font-vi"><span id="tallyRateSource"></span><span id="tallyWarnSum"></span></div>
           <div class="tally-footer-actions">
             <button id="tallyExportCsvBtn" class="tally-export-btn font-vi" type="button">Xuất file CSV</button>
             <button id="tallyCopyBtn" class="secondary font-vi" type="button">Copy tổng kết</button>
@@ -266,10 +276,6 @@
           <input id="corsProxyInput" class="font-latin" type="url" placeholder="https://ten-worker.workers.dev/?url=">
           <p class="note font-vi">Do trình duyệt giới hạn truy cập trực tiếp (<span class="font-latin">CORS</span>) tới website ngân hàng, <span class="font-latin">Kansan</span> tự động dùng tỷ giá tham chiếu trực tiếp nếu chưa cấu hình proxy.</p>
         </div>
-        <div style="display:flex;align-items:center;gap:12px;">
-          <button id="saveSettingsBtn" class="font-vi" type="button">Lưu thay đổi</button>
-          <span id="settingsSavedStatus" class="font-vi" style="color:var(--g);font-size:12px;font-weight:600;"></span>
-        </div>
       </div>
 
       <div class="settings-section">
@@ -303,12 +309,30 @@
       </div>
 
       <div class="settings-section">
-        <h3 class="font-vi">Đọc hóa đơn (tùy chọn)</h3>
+        <h3 class="font-vi">Đọc hóa đơn (nút <span class="font-latin">Đọc số</span> ở <span class="font-latin">Recap</span>)</h3>
         <div class="field">
-          <label for="geminiApiKeyInput" class="font-vi"><span class="font-latin">Gemini API Key</span></label>
-          <input id="geminiApiKeyInput" class="font-latin" type="password" autocomplete="off" placeholder="Để trống để dùng OCR chạy trên máy">
-          <p class="note font-vi">Để trống: nút <strong>Đọc số</strong> dùng OCR ngay trên máy, ảnh không rời khỏi thiết bị (lần đầu cần mạng để tải bộ đọc chữ). Nếu nhập khóa: ảnh hóa đơn được <strong>gửi tới Google</strong> và khóa lưu trong trình duyệt này, nên hãy dùng khóa có giới hạn.</p>
+          <label class="font-vi">Cách đọc</label>
+          <div id="settingsOcrEngine" class="seg font-vi" role="group" aria-label="Cách đọc hóa đơn">
+            <button type="button" data-engine="offline">Offline (trên máy)</button>
+            <button type="button" data-engine="ai">AI online (<span class="font-latin">Gemini</span>)</button>
+          </div>
+          <p class="note font-vi"><strong>Offline</strong>: ảnh ở lại thiết bị, lần đầu cần mạng để tải bộ đọc chữ. <strong>AI online</strong>: ảnh được gửi tới Google, thường đọc chính xác hơn với hóa đơn khó. Bạn cũng đổi nhanh được ngay ở màn hình <span class="font-latin">Recap</span>.</p>
         </div>
+        <div class="field">
+          <label for="geminiApiKeyInput" class="font-vi"><span class="font-latin">Gemini API Key</span> (chỉ cần khi dùng AI online)</label>
+          <input id="geminiApiKeyInput" class="font-latin" type="password" autocomplete="off" placeholder="Dán khóa từ Google AI Studio">
+        </div>
+        <div class="field">
+          <label for="geminiModelInput" class="font-vi">Tên model</label>
+          <input id="geminiModelInput" class="font-latin" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="gemini-2.5-flash">
+        </div>
+        <div class="probe-row">
+          <button id="testGeminiBtn" class="secondary font-vi" type="button">Kiểm tra khóa</button>
+          <span id="geminiTestStatus" class="font-vi" role="status"></span>
+        </div>
+        <label class="kb-check font-vi"><input id="aiFallbackChk" type="checkbox"> Nếu AI lỗi, tự dùng OCR offline</label>
+        <label class="kb-check font-vi"><input id="autoCurrencyChk" type="checkbox"> Tự đổi loại tiền theo hóa đơn (mặc định tắt: chỉ gợi ý)</label>
+        <p class="note font-vi">Khóa lưu trong trình duyệt của thiết bị này, nên hãy dùng khóa có giới hạn và đừng dùng trên máy chung.</p>
       </div>
 
       <div class="settings-section">
@@ -319,7 +343,11 @@
 
       <div class="settings-section">
         <h3 class="font-vi">Cách <span class="font-latin">Kansan</span> tính quy đổi</h3>
-        <p class="note font-vi">Ngoại tệ → <span class="font-latin">VND</span>: áp dụng giá ngân hàng <strong>mua vào</strong>. <span class="font-latin">VND</span> → Ngoại tệ: áp dụng giá ngân hàng <strong>bán ra</strong>. Ngoại tệ A → Ngoại tệ B: quy đổi trung gian qua <span class="font-latin">VND</span>.</p>
+        <p class="note font-vi">Ngoại tệ → <span class="font-latin">VND</span>: áp dụng giá ngân hàng <strong>mua vào</strong>. <span class="font-latin">VND</span> → Ngoại tệ: áp dụng giá ngân hàng <strong>bán ra</strong>. Ngoại tệ A → Ngoại tệ B: quy đổi trung gian qua <span class="font-latin">VND</span>. Riêng <span class="font-latin">Konbini</span> và <span class="font-latin">Recap</span> mặc định dùng giá <strong>bán ra</strong> (có nút đổi).</p>
+      </div>
+      <div class="modal-foot">
+        <button id="saveSettingsBtn" class="font-vi" type="button">Lưu thay đổi</button>
+        <span id="settingsSavedStatus" class="font-vi" role="status"></span>
       </div>
     </div>
   </div>

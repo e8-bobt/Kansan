@@ -1,7 +1,8 @@
 /**
  * Kansan · đọc số tổng trên hóa đơn (từ pack 3, đã chỉnh).
- * - Mặc định: OCR chạy trên máy (Tesseract.js), ảnh chỉ nằm trong RAM rồi được giải phóng.
- * - Tùy chọn: Gemini Vision. KHI BẬT, ảnh bị gửi tới Google. Chỉ chạy nếu người dùng tự nhập API key.
+ * - Offline (mặc định): OCR chạy trên máy (Tesseract.js), ảnh chỉ nằm trong RAM rồi được giải phóng.
+ * - AI online: Gemini Vision. Chỉ chạy khi người dùng chọn "AI online" và có API key; ảnh được gửi tới Google.
+ * - Loại tiền do người dùng chọn là chuẩn. Hóa đơn chỉ GỢI Ý loại tiền khác, trừ khi người dùng bật "tự đổi loại tiền".
  * - Tesseract chỉ được tải khi bấm "Đọc số" lần đầu (không tải mỗi lần mở app).
  */
 const TESS_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; // nên ghim bản cố định sau khi kiểm tra
@@ -23,8 +24,9 @@ function ensureTesseract() {
 }
 
 let _tesseractWorkerPromise = null;
+let _ocrProgress = null; // gắn lại cho mỗi lần quét (logger của worker chỉ tạo một lần)
 
-async function getOfflineTesseractWorker(onProgress) {
+async function getOfflineTesseractWorker() {
   if (!(await ensureTesseract())) return null;
   if (!_tesseractWorkerPromise) {
     _tesseractWorkerPromise = (async () => {
@@ -33,11 +35,7 @@ async function getOfflineTesseractWorker(onProgress) {
         workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js',
         corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5/tesseract-core-simd-lstm.wasm.js',
         langPath: 'https://tessdata.projectnaptha.com/4.0.0',
-        logger: (m) => {
-          if (typeof onProgress === 'function' && m && m.status) {
-            onProgress(m);
-          }
-        }
+        logger: (m) => { if (_ocrProgress && m && m.status) _ocrProgress(m); }
       });
       await worker.setParameters({
         tessedit_pageseg_mode: '6',
@@ -195,23 +193,51 @@ function normalizeReceiptNumberToken(rawToken, currencyHint) {
   return { num, hasSeparator };
 }
 
+const RECEIPT_CURRENCIES = ['VND', 'USD', 'EUR', 'JPY', 'GBP', 'KRW', 'THB', 'CNY', 'SGD', 'AUD', 'CAD', 'CHF', 'HKD', 'TWD', 'MYR', 'NZD'];
+const ZERO_DECIMAL = ['JPY', 'KRW', 'VND'];
+
+/**
+ * Gợi ý loại tiền từ chữ trên hóa đơn, chỉ khi bằng chứng rõ (ký hiệu dính liền số, hoặc mã ISO đứng riêng).
+ * Trả về mã tiền KHÁC loại người dùng đang chọn, hoặc null. Không bao giờ tự đổi.
+ */
+function detectCurrencyStrict(text, selected) {
+  const t = String(text || '');
+  const evidence = {
+    JPY: [/\bJPY\b/g, /\d\s?円/g, /円\s?\d/g, /[¥￥]\s?\d/g],
+    KRW: [/\bKRW\b/g, /₩\s?\d/g, /\d\s?원/g],
+    THB: [/\bTHB\b/g, /฿\s?\d/g, /\d\s?บาท/g],
+    EUR: [/\bEUR\b/g, /€\s?\d/g, /\d\s?€/g],
+    GBP: [/\bGBP\b/g, /£\s?\d/g],
+    USD: [/\bUSD\b/g, /\$\s?\d/g],
+    VND: [/\bVND\b/g, /\d\s?₫/g, /\d\s?đ\b/g]
+  };
+  const score = {};
+  for (const [cur, res] of Object.entries(evidence)) {
+    let n = 0;
+    for (const re of res) n += (t.match(re) || []).length;
+    if (n) score[cur] = n;
+  }
+  const ranked = Object.entries(score).sort((a, b) => b[1] - a[1]);
+  if (!ranked.length) return null;
+  const [top, topN] = ranked[0];
+  const second = ranked[1]?.[1] || 0;
+  if (top === selected) return null;
+  // Cần ít nhất 2 dấu hiệu và rõ ràng hơn loại đứng nhì (tránh nhiễu OCR như "$" lẻ loi)
+  return topN >= 2 && topN > second ? top : null;
+}
+
 function parseBestTotalFromText(rawText, fallbackCurrency) {
   const text = String(rawText || '');
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
-  // Detect currency hint if visible
-  let detectedCurrency = fallbackCurrency;
-  if (/[¥￥]|JPY|円/i.test(text)) detectedCurrency = 'JPY';
-  else if (/₩|KRW|원/i.test(text)) detectedCurrency = 'KRW';
-  else if (/฿|THB|บาท/i.test(text)) detectedCurrency = 'THB';
-  else if (/€|EUR/i.test(text)) detectedCurrency = 'EUR';
-  else if (/£|GBP/i.test(text)) detectedCurrency = 'GBP';
-  else if (/USD|\$/i.test(text)) detectedCurrency = 'USD';
-  else if (/₫|VND/i.test(text)) detectedCurrency = 'VND';
+  // Quy tắc số (JPY/KRW/VND không có số lẻ…) dựa trên loại tiền NGƯỜI DÙNG chọn; hóa đơn chỉ đưa ra gợi ý.
+  const detectedCurrency = fallbackCurrency;
+  const suggestedCurrency = detectCurrencyStrict(text, fallbackCurrency);
 
   // Strong positive signals for final payable total
   const grandTotalRegex = /(grand\s*total|amount\s*due|balance\s*due|total\s*due|to\s*pay|net\s*total|tổng\s*cộng|tổng\s*tiền|thanh\s*toán|合計|お買上|お会計|領収|ご請求|支払|합계|결제금액|รวมทั้งสิ้น|ยอดสุทธิ)/i;
-  const generalTotalRegex = /(total|tổng|tong|小計|subtotal|summe|totale|รวม)/i;
+  const generalTotalRegex = /(total|tổng|tong|summe|totale|รวม)/i;
+  const subtotalRegex = /(subtotal|sub\s*total|小計|小计)/i;
   const currencySymbolRegex = /[¥￥$€£₩฿₫円원บาท]/;
 
   // Strong negative signals (change due, cash tendered, tax ID, date, phone, points, item count)
@@ -224,7 +250,8 @@ function parseBestTotalFromText(rawText, fallbackCurrency) {
   lines.forEach((line, idx) => {
     const relativeY = idx / totalLines; // 0 = top, 1 = bottom
     const isGrandTotal = grandTotalRegex.test(line);
-    const isGeneralTotal = generalTotalRegex.test(line);
+    const isSubtotal = subtotalRegex.test(line);
+    const isGeneralTotal = !isSubtotal && generalTotalRegex.test(line);
     const isExcluded = excludeLineRegex.test(line);
 
     if (!isGrandTotal && isExcluded) return;
@@ -254,6 +281,7 @@ function parseBestTotalFromText(rawText, fallbackCurrency) {
       let score = 0;
       if (isGrandTotal) score += 120;
       else if (isGeneralTotal) score += 70;
+      else if (isSubtotal) score += 30;
 
       if (hasCurrOnLine) score += 35;
       if (hasSeparator) score += 25; // Formatted prices like 1,280 or 14.50 are far more likely totals than raw integers
@@ -276,81 +304,129 @@ function parseBestTotalFromText(rawText, fallbackCurrency) {
   const best = sorted[0]?.amount || 0;
   const alternatives = sorted.slice(0, 3).map((x) => x.amount);
 
-  return { amount: best, alternatives, currency: detectedCurrency };
+  return { amount: best, alternatives, currency: detectedCurrency, suggestedCurrency };
 }
 
-async function scanReceiptAmountOnly(file, geminiApiKey, fallbackCurrency = 'JPY', onStatus) {
-  const { colorCanvas, ocrCanvas, base64 } = await preprocessReceiptInMemory(file);
+// ---------- AI online (Gemini) ----------
+function describeGeminiError(status, data) {
+  const msg = String(data?.error?.message || '').replace(/\s+/g, ' ').slice(0, 160);
+  const base = {
+    400: 'Yêu cầu không hợp lệ (kiểm tra tên model hoặc ảnh)',
+    401: 'Khóa API không hợp lệ',
+    403: 'Khóa bị từ chối (sai khóa, chưa bật Gemini API, hoặc giới hạn nơi sử dụng không khớp)',
+    404: 'Không tìm thấy model (kiểm tra tên model trong Cài đặt)',
+    429: 'Hết hạn mức hoặc gọi quá nhanh, thử lại sau',
+  }[status] || (status >= 500 ? 'Máy chủ Gemini đang lỗi, thử lại sau' : `Lỗi HTTP ${status}`);
+  return msg ? `${base}: ${msg}` : base;
+}
 
+async function geminiFetch(url, init, timeoutMs = 30000) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    // Path A: User provided Gemini API Key & online -> direct browser-to-Gemini extraction
-    if (geminiApiKey && navigator.onLine) {
-      if (typeof onStatus === 'function') onStatus('Đang gửi ảnh tới Google Gemini để đọc…');
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
-      const prompt = `Read this receipt and extract ONLY the final total amount paid and currency code.
-Return valid JSON: {"amount": number, "currency": "3-letter ISO code like JPY, USD, EUR, KRW, THB, GBP, VND (default ${fallbackCurrency})"}`;
+    return await fetch(url, { ...init, signal: ctl.signal });
+  } catch (e) {
+    throw new Error(e.name === 'AbortError' ? 'Gemini phản hồi quá lâu (quá 30 giây)' : 'Không kết nối được tới Gemini (mạng hoặc trình duyệt chặn)');
+  } finally { clearTimeout(timer); }
+}
 
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiApiKey },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { text: prompt },
-              { inline_data: { mime_type: 'image/jpeg', data: base64 } }
-            ]
-          }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.1
-          }
-        })
-      });
+/** Kiểm tra khóa + tên model mà không gửi ảnh. */
+async function testGeminiKey(key, model) {
+  if (!key) throw new Error('Chưa nhập khóa API');
+  const res = await geminiFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model || GEMINI_MODEL)}`, {
+    headers: { 'x-goog-api-key': key }
+  }, 15000);
+  let data = null; try { data = await res.json(); } catch {}
+  if (!res.ok) throw new Error(describeGeminiError(res.status, data));
+  return data?.displayName || data?.name || model;
+}
 
-      if (res.ok) {
-        const data = await res.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-        const parsed = JSON.parse(rawText);
-        const amt = Number(parsed.amount) || 0;
-        return {
-          amount: amt,
-          alternatives: amt > 0 ? [amt] : [],
-          currency: String(parsed.currency || fallbackCurrency).toUpperCase().trim(),
-          engine: 'Gemini Vision'
-        };
-      }
-    }
+function parseGeminiAnswer(text) {
+  const cleaned = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  let obj;
+  try { obj = JSON.parse(cleaned); } catch { throw new Error('Gemini trả về dữ liệu không đọc được'); }
+  let amt = obj?.amount;
+  if (typeof amt === 'string') amt = parseLocaleNumber(amt.replace(/[^\d.,]/g, ''));
+  amt = Number(amt);
+  const cur = String(obj?.currency || '').toUpperCase().trim();
+  return { amount: isFinite(amt) && amt > 0 ? amt : 0, currency: RECEIPT_CURRENCIES.includes(cur) ? cur : null };
+}
 
-    // Path B: 100% On-device Tesseract.js WASM OCR (eng + jpn, works offline once cached)
-    if (await ensureTesseract()) {
-      if (typeof onStatus === 'function') {
-        onStatus('Đang nạp bộ đọc chữ offline (Anh + Nhật)…');
-      }
-      const worker = await getOfflineTesseractWorker((m) => {
-        if (typeof onStatus === 'function' && m.status === 'recognizing text') {
-          const pct = Math.round((m.progress || 0) * 100);
-          onStatus(`Đang quét hóa đơn (${pct}%)…`);
+async function runGemini({ base64, key, model, currency }) {
+  const prompt = `This is a photo of a receipt or bill. Find the FINAL total amount the customer paid (after tax; not subtotal, not cash tendered, not change).
+Reply with JSON only: {"amount": <number, plain digits with "." as decimal point and no thousands separators>, "currency": "<ISO 4217 code visible on the receipt, or null if not visible>"}.
+If the receipt shows no currency, assume ${currency}. If you cannot find a total, use {"amount": 0, "currency": null}.`;
+  const res = await geminiFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model || GEMINI_MODEL)}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: base64 } }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0 }
+    })
+  });
+  let data = null; try { data = await res.json(); } catch {}
+  if (!res.ok) throw new Error(describeGeminiError(res.status, data));
+  const cand = data?.candidates?.[0];
+  if (!cand) throw new Error(data?.promptFeedback?.blockReason ? `Gemini từ chối ảnh (${data.promptFeedback.blockReason})` : 'Gemini không trả về kết quả');
+  const text = (cand.content?.parts || []).map((p) => p.text || '').join('');
+  return parseGeminiAnswer(text);
+}
+
+// ---------- OCR offline ----------
+async function runOffline(ocrCanvas, currency, onStatus) {
+  if (!(await ensureTesseract())) {
+    throw new Error('Chưa tải được bộ đọc chữ offline. Lần đầu cần có mạng; sau đó app dùng được khi ngoại tuyến.');
+  }
+  onStatus('Đang nạp bộ đọc chữ offline (Anh + Nhật)…');
+  _ocrProgress = (m) => {
+    const pct = Math.round((m.progress || 0) * 100);
+    if (m.status === 'recognizing text') onStatus(`Đang quét hóa đơn (${pct}%)…`);
+    else if (/loading/.test(m.status)) onStatus(`Đang tải dữ liệu ngôn ngữ (${pct}%)…`);
+  };
+  const worker = await getOfflineTesseractWorker();
+  const { data } = await worker.recognize(ocrCanvas);
+  return parseBestTotalFromText(data?.text || '', currency);
+}
+
+/**
+ * opts: { engine: 'offline'|'ai', geminiApiKey, geminiModel, currency, autoCurrency, aiFallback, onStatus }
+ * Trả về { amount, alternatives, currency, suggestedCurrency, engine, cloud, notes[] }.
+ * `currency` luôn là loại tiền người dùng chọn, trừ khi bật autoCurrency và có gợi ý rõ ràng.
+ */
+async function scanReceiptAmountOnly(file, opts = {}) {
+  const { engine = 'offline', geminiApiKey = '', geminiModel = GEMINI_MODEL, currency = 'JPY', autoCurrency = false, aiFallback = true } = opts;
+  const onStatus = typeof opts.onStatus === 'function' ? opts.onStatus : () => {};
+  const notes = [];
+  const pre = await preprocessReceiptInMemory(file);
+  const finish = (r, label, cloud) => {
+    const suggested = r.suggestedCurrency || (r.currency && r.currency !== currency ? r.currency : null);
+    const applied = autoCurrency && suggested ? suggested : currency;
+    let amount = r.amount;
+    if (ZERO_DECIMAL.includes(applied)) amount = Math.round(amount);
+    return { amount, alternatives: r.alternatives || (amount ? [amount] : []), currency: applied,
+             suggestedCurrency: applied === currency ? (suggested && suggested !== currency ? suggested : null) : null,
+             currencyChanged: applied !== currency, engine: label, cloud, notes };
+  };
+  try {
+    if (engine === 'ai') {
+      if (!geminiApiKey) notes.push('Chưa có khóa Gemini nên đã dùng OCR offline.');
+      else if (navigator.onLine === false) notes.push('Đang ngoại tuyến nên đã dùng OCR offline.');
+      else {
+        try {
+          onStatus('Đang gửi ảnh tới Google Gemini để đọc…');
+          const r = await runGemini({ base64: pre.base64, key: geminiApiKey, model: geminiModel, currency });
+          return finish({ amount: r.amount, currency: r.currency, alternatives: r.amount ? [r.amount] : [] }, 'AI · Gemini', true);
+        } catch (e) {
+          if (!aiFallback) throw e;
+          notes.push(`AI lỗi (${e.message}). Đã dùng OCR offline.`);
         }
-      });
-
-      if (worker) {
-        const { data } = await worker.recognize(ocrCanvas);
-        const result = parseBestTotalFromText(data?.text || '', fallbackCurrency);
-        return {
-          amount: result.amount,
-          alternatives: result.alternatives,
-          currency: result.currency,
-          engine: 'OCR Offline'
-        };
       }
     }
-
-    throw new Error('Chưa tải xong gói OCR offline (hãy mở app 1 lần khi có mạng để lưu bộ đọc chữ vào máy).');
+    const r = await runOffline(pre.ocrCanvas, currency, onStatus);
+    return finish(r, 'OCR offline', false);
   } finally {
-    // Explicitly release volatile canvas buffers from RAM immediately
-    colorCanvas.width = 0;
-    colorCanvas.height = 0;
-    ocrCanvas.width = 0;
-    ocrCanvas.height = 0;
+    // Giải phóng bộ nhớ ảnh ngay
+    pre.colorCanvas.width = 0; pre.colorCanvas.height = 0;
+    pre.ocrCanvas.width = 0; pre.ocrCanvas.height = 0;
   }
 }

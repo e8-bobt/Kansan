@@ -128,13 +128,14 @@ node tools/check-banks.mjs --proxy https://ten-cua-ban.workers.dev/?url=</pre></
 <div class="note">Một số API cần cookie, mã phiên hoặc phương thức POST. Kansan chỉ gọi GET công khai, nên những API đó không dùng được, khi ấy hãy chuyển sang nguồn khác. Địa chỉ API của ngân hàng có thể đổi mà không báo trước, nút kiểm tra sẽ cho bạn biết khi nào hỏng. Chỉ đọc dữ liệu công khai cho mục đích cá nhân và tôn trọng điều khoản sử dụng của từng website.</div>
 
 <h2 id="gemini"><span>6</span>Đọc hóa đơn bằng Gemini (tùy chọn)</h2>
-<p>Nút <strong>Đọc số</strong> trong Recap mặc định dùng OCR ngay trên máy (Tesseract). Lần đầu cần mạng để tải bộ đọc chữ, sau đó dùng được ngoại tuyến. Nếu OCR đọc kém hóa đơn của bạn, có thể bật Gemini:</p>
+<p>Nút <strong>Đọc số</strong> trong Recap có hai cách đọc, đổi nhanh bằng công tắc <strong>Đọc hóa đơn bằng: Offline | AI online</strong> ngay trên màn hình Recap. <strong>Offline</strong> (mặc định) chạy OCR trên máy; lần đầu cần mạng để tải bộ đọc chữ, sau đó dùng được ngoại tuyến. <strong>AI online</strong> gửi ảnh tới Gemini, thường đọc tốt hơn với hóa đơn khó. Để bật AI online:</p>
 <ol>
   <li>Vào <code>aistudio.google.com</code>, đăng nhập và tạo API key.</li>
   <li>Nếu có thể, giới hạn key theo địa chỉ web của app (HTTP referrer) và đặt hạn mức thấp.</li>
-  <li>Dán vào <strong>Cài đặt → Đọc hóa đơn → Gemini API Key</strong>, lưu.</li>
+  <li>Vào <strong>Cài đặt → Đọc hóa đơn</strong>: dán <strong>Gemini API Key</strong>, (tùy chọn) sửa “Tên model”, bấm <strong>Kiểm tra khóa</strong> để biết khóa và model có dùng được không, chọn <strong>AI online</strong> rồi bấm <strong>Lưu thay đổi</strong> (nút luôn nằm ở cuối cửa sổ).</li>
+  <li>Mặc định, nếu AI lỗi app tự dùng OCR offline và ghi rõ lý do; bạn có thể tắt lựa chọn này. Loại tiền bạn đang chọn luôn được giữ nguyên; hóa đơn chỉ gợi ý đổi khi có dấu hiệu rõ (trừ khi bạn bật “tự đổi loại tiền”).</li>
 </ol>
-<div class="warn"><strong>Đánh đổi về riêng tư.</strong> Khi có khóa, ảnh hóa đơn được gửi tới Google để đọc. Khóa lưu trong trình duyệt của thiết bị này nên không dùng trên máy chung. Hãy xem điều khoản dữ liệu của Google đối với gói bạn đang dùng. Xóa khóa khỏi ô nhập để quay về OCR trên máy. Nếu Google đổi tên model, sửa hằng <code>GEMINI_MODEL</code> ở đầu <code>receipt-ocr.js</code>.</div>
+<div class="warn"><strong>Đánh đổi về riêng tư.</strong> Khi có khóa, ảnh hóa đơn được gửi tới Google để đọc. Khóa lưu trong trình duyệt của thiết bị này nên không dùng trên máy chung. Hãy xem điều khoản dữ liệu của Google đối với gói bạn đang dùng. Chọn lại “Offline” để quay về OCR trên máy. Nếu Google đổi tên model, sửa ở ô “Tên model” trong Cài đặt, không cần sửa mã.</div>
 
 <h2 id="du-no"><span>7</span>Ước tính dư nợ thẻ</h2>
 <ul>
@@ -157,6 +158,7 @@ node tools/check-banks.mjs --proxy https://ten-cua-ban.workers.dev/?url=</pre></
 <tr><td>Proxy báo “host not allowed”</td><td>Tên miền chưa có trong <code>ALLOW</code></td><td>Thêm tên miền, Deploy lại worker.</td></tr>
 <tr><td>Báo “không thấy bảng tỷ giá”</td><td>Trang dựng bằng JavaScript</td><td>Tìm API ở mục 5.</td></tr>
 <tr><td>Có số nhưng lệch sao kê</td><td>Thẻ dùng cột tỷ giá khác hoặc khác ngày ghi nợ</td><td>Đối chiếu một giao dịch (mục 7).</td></tr>
+<tr><td>“Kiểm tra khóa” báo khóa bị từ chối hoặc không tìm thấy model</td><td>403: sai khóa, chưa bật Gemini API, hoặc giới hạn nơi sử dụng không khớp. 404: tên model đã đổi hoặc gõ sai</td><td>Tạo lại khóa hoặc nới giới hạn; chỉnh “Tên model” theo danh sách model hiện tại của Google.</td></tr>
 <tr><td>Đọc số hóa đơn không chạy ngoại tuyến</td><td>Chưa mở “Đọc số” lần nào khi có mạng</td><td>Bấm “Đọc số” một lần khi có mạng.</td></tr>
 <tr><td>Không cài được PWA</td><td>Không chạy qua HTTPS</td><td>Đưa lên GitHub Pages, Cloudflare Pages hoặc Netlify.</td></tr>
 </table></div>

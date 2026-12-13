@@ -162,9 +162,8 @@ function renderKonbini() {
     `<button type="button" class="kb-chip ${k === kb.country ? 'on' : ''}" data-country="${k}" aria-pressed="${k === kb.country}">
        <span class="font-latin">${k}</span><small class="font-vi">${v.name}</small></button>`).join('');
   const unit = c.cur === 'JPY' || c.cur === 'KRW' ? 100 : 1;
-  const refNote = (state.rateData?.filled || []).includes(c.cur) ? ` <em>Ngân hàng không niêm yết ${c.cur}, đang dùng tỷ giá tham chiếu.</em>` : '';
-  $('kbContext').innerHTML = `<div class="font-vi"><strong class="font-latin">${c.store}</strong><span>${c.tax}${refNote}</span></div>
-    <div class="kb-ctx-rate font-latin">${rate ? (() => { const m = kbMoney(kbConvert(unit, c.cur, kb.target), kb.target); return `${unit} ${c.cur} ${m.startsWith('≈') ? '' : '= '}${m} ${kb.target}`; })() : '…'}</div>`;
+  $('kbContext').innerHTML = `<div class="font-vi"><strong class="font-latin">${c.store}</strong><span>${c.tax}</span></div>
+    <div class="kb-ctx-rate font-latin">${rate ? `${unit} ${c.cur} ≈ ${kbMoney(kbConvert(unit, c.cur, kb.target), kb.target)} ${kb.target}` : '…'} ${warnBadge([c.cur, kb.target])}</div>`;
   document.querySelectorAll('#kbBasis button').forEach((b) => b.classList.toggle('on', b.dataset.basis === kb.basis));
   $('kbRound').checked = kb.round;
   $('kbUnit').textContent = c.cur;
@@ -218,23 +217,31 @@ function saveKb() {
   try { localStorage.setItem(KB_KEY, JSON.stringify(kb)); } catch {}
 }
 
-// Nhãn nguồn dữ liệu: nói thật là đang dùng số của ngân hàng hay số thay thế.
-function renderSourceChip(d) {
-  const el = $('sourceChip');
-  if (!el || !d) return;
-  const map = {
-    bank: ['Trực tiếp từ ngân hàng', ''],
-    market: ['Tỷ giá tham chiếu', 'ref'],
-    'market-fallback': ['Thay thế bằng tỷ giá tham chiếu', 'warn'],
-    offline: ['Ngoại tuyến · ước tính', 'warn']
-  };
-  const [text0, cls0] = map[d.source] || map[d.cached ? 'bank' : 'market'];
-  const f = d.filled || [];
-  const text = f.length ? `${text0} · ${f.length} loại dùng tham chiếu` : text0;
-  const cls = f.length && cls0 === '' ? 'ref' : cls0;
-  el.title = f.length ? `Ngân hàng không niêm yết: ${f.join(', ')}. Các loại này dùng tỷ giá tham chiếu.` : '';
-  el.textContent = text;
-  el.className = `source-chip font-vi ${cls}`;
+// Cảnh báo "!" chỉ hiện khi loại tiền đang xem KHÔNG lấy được tỷ giá trực tiếp từ ngân hàng.
+function rateNonDirect(cur) {
+  if (!cur || cur === 'VND') return false;
+  const d = state.rateData;
+  if (!d || d.source === 'market') return false;          // người dùng tự chọn nguồn tham chiếu: không cần cảnh báo
+  return d.source !== 'bank' || (d.filled || []).includes(cur);
+}
+function rateWarnText(codes) {
+  const d = state.rateData;
+  const list = [...new Set(codes)].filter(rateNonDirect);
+  if (!list.length) return '';
+  const names = list.join(', ');
+  if (d.source === 'offline') return `Đang ngoại tuyến: tỷ giá ${names} chỉ là số ước tính.`;
+  if (d.source === 'market-fallback') return `Chưa đọc được tỷ giá ngân hàng: ${names} đang dùng tỷ giá tham chiếu.`;
+  return `Ngân hàng không niêm yết ${names}: đang dùng tỷ giá tham chiếu.`;
+}
+function warnBadge(codes) {
+  const t = escapeHtml(rateWarnText(codes));
+  return t ? `<button type="button" class="rate-warn" data-warn="${t}" title="${t}" aria-label="${t}">!</button>` : '';
+}
+function renderRateWarn() {
+  const el = $('rateWarn');
+  if (!el) return;
+  const t = rateWarnText([$('fromCurrency')?.value, $('toCurrency')?.value]);
+  el.hidden = !t; el.dataset.warn = t; el.title = t; el.setAttribute('aria-label', t || 'Lưu ý về tỷ giá');
 }
 
 const PROBE_TEXT = {
@@ -312,4 +319,6 @@ document.addEventListener('DOMContentLoaded', () => {
   $('kbReset').addEventListener('click', () => { kb.qty[kb.country] = {}; saveKb(); renderKonbini(); showToast('Đã đặt lại số lượng về 0'); });
   document.querySelectorAll('.mode-tab').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
   $('checkSourcesBtn').addEventListener('click', runProbe);
+  ['fromCurrency', 'toCurrency'].forEach((id) => $(id).addEventListener('change', renderRateWarn));
+  document.addEventListener('click', (e) => { const w = e.target.closest('.rate-warn'); if (w && w.dataset.warn) showToast(w.dataset.warn); });
 });
