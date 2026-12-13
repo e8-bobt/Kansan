@@ -17,13 +17,3 @@ Nhãn cạnh tỷ giá luôn cho biết đang dùng: trực tiếp từ ngân h�
 
 ## Quyền riêng tư
 Không có máy chủ của Kansan, dữ liệu chuyến đi lưu trong trình duyệt. Đọc hóa đơn mặc định chạy trên máy; chỉ khi bạn tự nhập Gemini API Key thì ảnh mới được gửi tới Google.
-
-## Cách chạy & triển khai
-1. Giải nén gói `kansan-pwa.zip`.
-2. Phục vụ thư mục qua bất kỳ máy chủ tĩnh HTTPS hoặc localhost nào, ví dụ:
-   ```bash
-   npx serve kansan-pwa
-   # hoặc Python:
-   python3 -m http.server 8080 --directory kansan-pwa
-   ```
-3. Mở trên trình duyệt (Chrome, Edge, Safari) và chọn **Cài đặt App / Add to Home Screen** để sử dụng như ứng dụng độc lập.
